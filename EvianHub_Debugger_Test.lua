@@ -54,10 +54,10 @@ local Layout = { headerH = 44, navY = 48, navH = 34, contentX = 12, contentY = 9
 local PAGE_NAMES = { "Home", "Player", "Visuals", "Wood", "Building", "Vehicles", "Automation", "Utilities", "Settings" }
 -- Central icon table (text glyphs). Swap for image assets here without touching pages.
 local Icons = {
-	Home = "⌂", Player = "☺", Visuals = "◉", Wood = "♣", Building = "▦", Vehicles = "▣", Automation = "ϟ", Utilities = "⚒", Settings = "⚙",
-	logo = "◈", search = "⌕", activity = "▥", menu = "☰", minimise = "–", close = "✕", chevron = "›", down = "▾", star = "★", starOff = "☆",
-	play = "▶", dot = "●", plane = "✈", check = "✓", warn = "⚠", info = "ⓘ", add = "⊕", walk = "➤", up = "↑", flip = "⟳", cart = "▣",
-	save = "▤", eye = "◉", tools = "⚒", hourglass = "⌛", target = "◎", reset = "↺", terminal = ">_", shield = "⛨",
+	Home = "home", Player = "player", Visuals = "eye", Wood = "tree", Building = "building", Vehicles = "car", Automation = "bolt", Utilities = "tools", Settings = "settings",
+	logo = "logo", search = "search", activity = "activity", menu = "menu", minimise = "minimise", close = "close", chevron = "chevron", down = "down", star = "star", starOff = "starOff",
+	play = "play", dot = "dot", plane = "plane", check = "check", warn = "warn", info = "info", add = "add", walk = "walk", up = "up", flip = "flip", cart = "cart",
+	save = "save", eye = "eye", tools = "tools", hourglass = "hourglass", target = "target", reset = "reset", terminal = "terminal", shield = "shield",
 }
 
 ---------------------------------------------------------------------
@@ -708,10 +708,13 @@ local styles = {
 local function addButton(parent, spec)
 	local c = register({ id = spec.id, type = "button", label = spec.label })
 	local st = styles[spec.style or "secondary"]
+	local hasIcon = spec.icon ~= nil
 	local btn = make("TextButton", {
-		Text = (spec.icon and (spec.icon .. "  ") or "") .. spec.label, Font = F.bold, TextSize = spec.textSize or 12,
+		Text = spec.label, TextXAlignment = hasIcon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+		Font = F.bold, TextSize = spec.textSize or 12,
 		Position = spec.pos or UDim2.new(), Size = spec.size or N(1, 0, 0, 40), BackgroundColor3 = "@" .. st.bg, TextColor3 = "@" .. st.fg, Parent = parent,
 	})
+	if hasIcon then pad(btn, 34, 0, 8, 0); drawIcon(btn, spec.icon, st.fg, 16, N(0, 10, 0.5, -8)) end
 	corner(btn, 8)
 	if st.stroke then stroke(btn, "border") end
 	c.frame = btn
@@ -756,7 +759,9 @@ local function addToggle(parent, spec)
 	corner(row, 8) stroke(row, "border")
 	c.frame = row
 	if card_ then
-		lbl(row, (spec.icon and (spec.icon .. "  ") or "") .. spec.label, O(14, 14), N(1, -80, 0, 22), { Font = F.bold, TextSize = 13 })
+		local labelX = spec.icon and 38 or 14
+		if spec.icon then drawIcon(row, spec.icon, "text", 16, O(14, 17)) end
+		lbl(row, spec.label, O(labelX, 14), N(1, -labelX - 66, 0, 22), { Font = F.bold, TextSize = 13 })
 		lbl(row, spec.desc or "", O(14, 44), N(1, -28, 0, 44), { TextColor3 = "@sub", TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	elseif spec.desc then
 		lbl(row, spec.label, O(14, 8), N(1, -80, 0, 18), { Font = F.bold, TextSize = 12 })
@@ -785,13 +790,18 @@ end
 local function addToggleButton(parent, spec) -- toggle drawn as a button (1x1 cutter, lower bridge)
 	local c = register({ id = spec.id, type = "toggle", label = spec.label })
 	local on = false
-	local btn = make("TextButton", { Text = (spec.icon and (spec.icon .. "  ") or "") .. spec.label, Font = F.bold, Position = spec.pos or UDim2.new(), Size = spec.size or N(1, 0, 0, 40), BackgroundColor3 = col("raised"), Parent = parent })
+	local hasIcon = spec.icon ~= nil
+	local btn = make("TextButton", { Text = spec.label, TextXAlignment = hasIcon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+		Font = F.bold, Position = spec.pos or UDim2.new(), Size = spec.size or N(1, 0, 0, 40), BackgroundColor3 = col("raised"), Parent = parent })
+	if hasIcon then pad(btn, 34, 0, 8, 0) end
 	corner(btn, 8)
 	local st = stroke(btn, "border")
+	local icon = hasIcon and drawIcon(btn, spec.icon, "text", 16, N(0, 10, 0.5, -8)) or nil
 	c.frame = btn
 	local function paint()
 		tween(btn, { BackgroundColor3 = on and col("accent") or col("raised") }, 0.12)
 		btn.TextColor3 = on and col("bg") or col("text")
+		if icon then setDrawIconColor(icon, on and col("bg") or col("text")) end
 		st.Color = on and col("accent") or col("border")
 	end
 	onTheme(paint)
@@ -826,7 +836,9 @@ local function addSlider(parent, spec)
 	if not compact then corner(row, 8) stroke(row, "border") end
 	c.frame = row
 	local ix = compact and 0 or 14
-	lbl(row, (spec.icon and (spec.icon .. "  ") or "") .. spec.label, O(ix, compact and 0 or 10), N(0.55, 0, 0, 22), { Font = compact and F.med or F.bold, TextSize = compact and 12 or 13, TextColor3 = compact and "@sub" or nil })
+	local labelX = ix + (spec.icon and 22 or 0)
+	if spec.icon then drawIcon(row, spec.icon, compact and "sub" or "text", 14, O(ix, compact and 4 or 13)) end
+	lbl(row, spec.label, O(labelX, compact and 0 or 10), N(0.55, spec.icon and -22 or 0, 0, 22), { Font = compact and F.med or F.bold, TextSize = compact and 12 or 13, TextColor3 = compact and "@sub" or nil })
 	local by = compact and -1 or 8
 	if spec.unit then lbl(row, spec.unit, N(1, -ix, 0, by), O(34, 24), { AnchorPoint = V2(1, 0), TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Right, TextSize = 11 }) end
 	local box = make("TextBox", { AnchorPoint = V2(1, 0), Position = N(1, -(ix + (spec.unit and 38 or 0)), 0, by), Size = O(compact and 40 or 60, 24), BackgroundColor3 = "@raised", Font = F.mono, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, ClearTextOnFocus = false, Text = "", Parent = row })
@@ -976,7 +988,8 @@ local function addDropdown(parent, spec)
 			if count == 1 then return first, 1 end
 			return nil, count
 		end
-		local arrow = make("TextButton", { Position = N(1, -36, 0, 0), Size = O(36, 38), BackgroundTransparency = 1, Text = "▼", Font = F.med, TextSize = 10, TextColor3 = col("sub"), Parent = btn })
+		local arrow = make("TextButton", { Position = N(1, -36, 0, 0), Size = O(36, 38), BackgroundTransparency = 1, Text = "", Parent = btn })
+		drawIcon(arrow, "down", "sub", 12, N(0.5, -6, 0.5, -6))
 		arrow.Activated:Connect(function()
 			if not tapAllowed(spec.id) then return end
 			searching = false
@@ -1005,7 +1018,7 @@ local function addDropdown(parent, spec)
 			-- list before the tapped result's Activated event can select it.
 		end)
 	else
-		lbl(btn, "▼", N(1, -28, 0, 0), O(20, 38), { TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Center, TextSize = 10 })
+		drawIcon(btn, "down", "sub", 12, N(1, -22, 0.5, -6))
 		btn.Activated:Connect(function()
 			if tapAllowed(spec.id) then openPopup(btn, items, current, function(it) set(it.label) end, { searchable = spec.searchable == true }) end
 		end)
