@@ -345,19 +345,34 @@ local function clearSelectionNotice()
     if activeSelectionCard then activeSelectionCard:Destroy(); activeSelectionCard = nil end
 end
 
-local function selectionToast(kind, text, actions)
+local function selectionToast(kind, text, actions, options)
+    options = options or {}
     clearSelectionNotice()
     local style = { ok = { "okBg", "ok", Icons.check }, info = { "raised", "text", Icons.info }, warn = { "warnBg", "warn", Icons.warn } }
     local st = style[kind] or style.info
-    local card = make("Frame", { Size = O(340, actions and 132 or 54), BackgroundColor3 = "@" .. st[1], Parent = selectionToastHost })
+    local cardHeight = options.height or (actions and 132 or 54)
+    local card = make("Frame", { Size = O(340, cardHeight), BackgroundColor3 = "@" .. st[1], Parent = selectionToastHost })
     activeSelectionCard = card
     corner(card, 10)
     stroke(card, st[2], 1, 0.35)
-    lbl(card, st[3] .. "  " .. tostring(text), O(14, 9), N(1, -28, 0, actions and 78 or 36), {
+    local labelWidth = options.persistent and -48 or -28
+    local labelHeight = options.persistent and (cardHeight - 22) or (actions and 78 or 36)
+    lbl(card, st[3] .. "  " .. tostring(text), O(14, options.persistent and 34 or 9), N(1, labelWidth, 0, labelHeight), {
         TextColor3 = "@" .. st[2], TextSize = 13, TextWrapped = true,
-        TextYAlignment = Enum.TextYAlignment.Center, TextTruncate = Enum.TextTruncate.None,
+        TextYAlignment = options.persistent and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
+        TextTruncate = Enum.TextTruncate.None,
     })
-    if kind == "ok" and not actions then
+    if options.persistent then
+        local close = make("TextButton", {
+            Text = "×", Position = N(1, -32, 0, 7), Size = O(24, 24),
+            BackgroundColor3 = "@raised", TextColor3 = "@text",
+            Font = F.bold, TextSize = 18, Parent = card,
+        })
+        corner(close, 6)
+        close.Activated:Connect(function()
+            if activeSelectionCard == card then clearSelectionNotice() end
+        end)
+    elseif kind == "ok" and not actions then
         task.delay(4, function()
             if activeSelectionCard == card then clearSelectionNotice() end
         end)
@@ -4406,7 +4421,7 @@ AutoSawmillStage2 = (function()
             .. "\nUnknown: " .. counts.unknown
             .. "\n\nInspection only. No logs were moved, cut, or fed into the sawmill."
         local kind = counts.unknown > 0 and "warn" or (counts.suitable > 0 and "ok" or "info")
-        selectionToast(kind, summary)
+        selectionToast(kind, summary, nil, {persistent = true, height = 190})
     end
 
     local function start(selection)
@@ -4434,7 +4449,7 @@ AutoSawmillStage2 = (function()
                 for _, item in ipairs(logs) do sections += item.sectionCount end
                 selectionToast("ok", "Stage 2 complete. " .. count .. " log model(s), " .. sections
                     .. " wood section(s) verified. Starting Stage 3 inspection...")
-                task.wait(0.25)
+                task.wait(2.5)
                 runStage3(selection, preparedLogs)
             else
                 selectionToast("warn", "Stage 2 stopped: " .. tostring(message or "The resulting logs could not be verified."))
