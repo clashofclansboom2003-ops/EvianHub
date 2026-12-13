@@ -1,0 +1,5 @@
+-- Object: Workspace.Stores.WoodRUs.StoreOperatorClient
+-- Class: Script
+-- Decompiled by executor if supported.
+
+-- failed to get script bytecode
