@@ -43,7 +43,7 @@ pcall(function()
 	if previous and previous.Destroy then previous:Destroy() end
 end)
 local guiParent = getGuiParent()
-for _, name in ipairs({ "EvianHub", "EvianHubFloat" }) do
+for _, name in ipairs({ "EvianHub", "EvianHubFloat", "EvianHubSelectionNotify" }) do
 	local old = guiParent:FindFirstChild(name)
 	if old then old:Destroy() end
 end
@@ -314,6 +314,7 @@ end
 -- 7a. ROOT GUI + LAYERS (needed early by overlays)
 ---------------------------------------------------------------------
 local screenGui = make("ScreenGui", { Name = "EvianHub", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, Parent = guiParent })
+local selectionScreenGui = make("ScreenGui", { Name = "EvianHubSelectionNotify", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1000, Parent = guiParent })
 local windowFrame = make("Frame", { Name = "Window", Size = O(REF_W, REF_H), AnchorPoint = V2(0.5, 0.5), Position = O(400, 300), BackgroundColor3 = "@bg", ClipsDescendants = true, Parent = screenGui })
 corner(windowFrame, 10)
 stroke(windowFrame, "border")
@@ -337,7 +338,7 @@ local toastHost = make("Frame", { AnchorPoint = V2(1, 1), Position = N(1, -14, 1
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
 
 -- Selection confirmations stay visible outside the menu, beneath the Roblox cash display.
-local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 124), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
+local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 112), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = selectionScreenGui })
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = selectionToastHost })
 
 local function selectionToast(kind, text)
