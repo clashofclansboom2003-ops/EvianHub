@@ -3844,22 +3844,23 @@ local DismemberTree = (function()
         local storage = game:GetService("ReplicatedStorage")
         local interaction = storage:FindFirstChild("Interaction")
         local drag = interaction and interaction:FindFirstChild("ClientIsDragging")
-        local requestOwner = interaction and interaction:FindFirstChild("ClientRequestOwnership")
-        local logs = workspace:FindFirstChild("LogModels")
-        if not drag or not drag:IsA("RemoteEvent") or not logs then
-            return "LT2 log controls are not loaded; try again."
+        local ownership = interaction and interaction:FindFirstChild("ClientRequestOwnership")
+        local models = workspace:FindFirstChild("PlayerModels")
+        local logsFolder = workspace:FindFirstChild("LogModels")
+        if not drag or not drag:IsA("RemoteEvent") or not models or not logsFolder then
+            return "LT2 sawmill or log controls are unavailable."
         end
-        if requestOwner and not requestOwner:IsA("RemoteEvent") then requestOwner = nil end
+        if ownership and not ownership:IsA("RemoteEvent") then ownership = nil end
 
         local maxLengths = {
             Sawmill = 10.9, Sawmill2 = 10.9, Sawmill3 = 10.9,
             Sawmill4 = 10.9, Sawmill4L = 19.5
         }
         local maxLength = maxLengths[millName]
-        local stats = {processed = 0, tooBig = 0, tooSmall = 0, failed = 0}
+        local totals = {processed = 0, tooBig = 0, tooSmall = 0, failed = 0}
         local queue = {}
         for _, model in ipairs(current.pieces or {}) do
-            if model and model.Parent == logs and ownerIsLocal(model) then
+            if model and model.Parent == logsFolder and ownerIsLocal(model) then
                 local section
                 for _, child in ipairs(model:GetChildren()) do
                     if child:IsA("BasePart") and child.Name == "WoodSection" then
@@ -3875,9 +3876,7 @@ local DismemberTree = (function()
         if #queue == 0 then return "No eligible logs from the selected tree were found." end
 
         local function millReady()
-            local playersModels = workspace:FindFirstChild("PlayerModels")
-            return alive(current) and playersModels and mill:IsDescendantOf(playersModels)
-                and intake:IsDescendantOf(mill)
+            return alive(current) and mill:IsDescendantOf(models) and intake:IsDescendantOf(mill)
         end
         local function intakeClear()
             local params = OverlapParams.new()
@@ -3889,9 +3888,8 @@ local DismemberTree = (function()
             end
             return true
         end
-        local function waitForClear()
-            local deadline = os.clock() + 35
-            local clearSince
+        local function waitClear()
+            local deadline, clearSince = os.clock() + 35, nil
             while millReady() and os.clock() < deadline do
                 if intakeClear() then
                     clearSince = clearSince or os.clock()
@@ -3903,107 +3901,151 @@ local DismemberTree = (function()
             end
             return false
         end
-        local function outputObserved(model, section, before)
-            if model.Parent ~= logs or section.Parent ~= model then return true end
-            for _, candidate in ipairs(logs:GetChildren()) do
-                if candidate ~= model and candidate:IsA("Model")
-                    and candidate:FindFirstChild("RecentlyCut")
-                    and ownerIsLocal(candidate) then
-                    return true
-                end
+        local function turnedFrame(target, primary)
+            local holder = mill:FindFirstChild("Conveyor")
+            local belt = holder and holder:FindFirstChild("Conveyor")
+            local direction = intake.CFrame.LookVector
+            if belt and belt:IsA("BasePart") then
+                direction = belt.Size.X >= belt.Size.Z and belt.CFrame.RightVector or belt.CFrame.LookVector
             end
-            for _, child in ipairs(model:GetChildren()) do
-                if child ~= section and child.Name == "RecentlyCut" then return true end
+            local flat = Vector3.new(direction.X, 0, direction.Z)
+            if flat.Magnitude < 0.001 then
+                local right = intake.CFrame.RightVector
+                flat = Vector3.new(right.X, 0, right.Z)
             end
-            return false
+            if flat.Magnitude < 0.001 then flat = Vector3.new(0, 0, -1) end
+            flat = flat.Unit
+            if math.abs(primary.UpVector:Dot(flat)) > 0.98 then
+                flat = Vector3.new(-flat.Z, 0, flat.X)
+            end
+            local vertical = Vector3.new(0, 1, 0)
+            return CFrame.fromMatrix(target, vertical, flat, vertical:Cross(flat))
         end
 
         for index, entry in ipairs(queue) do
-            if not millReady() then return "Sawmill unavailable; stopped early." end
+            if not millReady() then
+                return "Sawmill unavailable. Processed " .. totals.processed .. " log(s) before stopping."
+            end
             local model, section = entry.model, entry.section
-            if model.Parent ~= logs or section.Parent ~= model then
-                stats.failed += 1
+            if model.Parent ~= logsFolder or section.Parent ~= model then
+                totals.failed += 1
                 continue
             end
+
             local length = section.Size.Y
-            -- LT2's standard sawmills accept up to 10.9 studs; the large
-            -- Sawmill4L accepts up to 19.5 studs (reference-script limits).
             if maxLength and length > maxLength then
-                stats.tooBig += 1
-                notice("Skipping oversized log (" .. stats.tooBig .. ").")
+                totals.tooBig += 1
+                notice("Skipping oversized log (" .. totals.tooBig .. ").")
                 continue
             end
-            -- A tiny remnant below half a stud cannot be reliably presented
-            -- to the intake; skip it rather than repeatedly jamming the feed.
+            -- Very short remnants and near-zero cross-sections are below the
+            -- safe handling range; the exact game-side lower bound is not exposed.
             if length < 0.5 or math.min(section.Size.X, section.Size.Z) < 0.15 then
-                stats.tooSmall += 1
-                notice("Skipping undersized log (" .. stats.tooSmall .. ").")
+                totals.tooSmall += 1
+                notice("Skipping undersized log (" .. totals.tooSmall .. ").")
                 continue
             end
+
             notice("Waiting for sawmill intake (" .. index .. "/" .. #queue .. ")...")
-            if not waitForClear() then
-                if not alive(current) then break end
-                return "Sawmill intake did not clear; stopped after " .. stats.processed .. " processed log(s)."
+            if not waitClear() then
+                if not alive(current) then return "Auto Sawmill cancelled." end
+                return "Sawmill intake stayed blocked. Processed " .. totals.processed .. " log(s)."
             end
-            if not millReady() then break end
-            if model.Parent ~= logs or section.Parent ~= model then
-                stats.failed += 1
+            if model.Parent ~= logsFolder or section.Parent ~= model then
+                totals.failed += 1
                 continue
             end
 
-            notice("Positioning log " .. index .. "/" .. #queue .. "...")
-            if requestOwner then
-                pcall(function() requestOwner:FireServer(section) end)
-            end
-            pcall(function() drag:FireServer(model) end)
-            task.wait(0.2)
-            if not millReady() then break end
-            if model.Parent ~= logs or section.Parent ~= model then
-                stats.failed += 1
-                continue
-            end
-
-            -- Use the selected mill's live inlet CFrame on every log. This
-            -- automatically follows the mill if it is rotated or relocated.
-            local inletOffset = intake.CFrame.UpVector * (intake.Size.Y / 2 + math.min(0.6, section.Size.X / 2))
-            local targetPosition = intake.Position + inletOffset
-            local targetRotation = intake.CFrame - intake.CFrame.Position
-            local before = #logs:GetChildren()
-            local placed, placeError = pcall(function()
-                section.CFrame = CFrame.new(targetPosition) * targetRotation
+            local candidates, started = {}, false
+            local outputConnection = models.ChildAdded:Connect(function(candidate)
+                if started then candidates[#candidates + 1] = candidate end
             end)
-            if not placed then
-                stats.failed += 1
-                warn("[EvianHub] Auto Sawmill placement:", placeError)
-                pcall(function() drag:FireServer(nil) end)
-                continue
-            end
-            task.wait(0.15)
-            -- Release the log so the sawmill's own conveyor/cutting logic can
-            -- take over; do not keep dragging it while waiting for processing.
-            pcall(function() drag:FireServer(nil) end)
-
-            local deadline = os.clock() + math.clamp(length * 2.5, 12, 45)
-            local processed = false
-            while millReady() and os.clock() < deadline do
-                if outputObserved(model, section, before) then
-                    processed = true
-                    break
+            local function outputSeen()
+                for _, output in ipairs(candidates) do
+                    local owner, wood = output:FindFirstChild("Owner"), output:FindFirstChild("WoodSection")
+                    if output.Parent == models and output:FindFirstChild("RecentlyCut")
+                        and owner and owner:IsA("ObjectValue") and owner.Value == LocalPlayer
+                        and wood and wood:IsA("BasePart")
+                        and (wood.Position - intake.Position).Magnitude <= 30 then
+                        return true
+                    end
                 end
-                task.wait(0.15)
+                return false
             end
-            if processed then
-                stats.processed += 1
+            local originalLength = section.Size.Y
+            local waitSeconds = math.clamp(15 + originalLength * 0.5, 20, 45)
+            local function changedLog()
+                return section.Parent ~= model or section.Size.Y < originalLength - 0.05
+            end
+            local target = intake.Name == "Particles" and intake.Position or intake.Position + Vector3.new(0, 1, 0)
+            local primary = intake.CFrame
+            if intake.Name ~= "Particles" then
+                primary = primary * (intake.Size.X >= intake.Size.Z
+                    and CFrame.Angles(0, 0, -math.pi / 2) or CFrame.Angles(math.pi / 2, 0, 0))
+            end
+            primary = primary + (target - intake.Position)
+            local observed = false
+            notice("Positioning log " .. index .. "/" .. #queue .. "...")
+
+            if ownership then
+                pcall(function() ownership:FireServer(model); ownership:FireServer(section) end)
+            end
+            task.wait(0.25)
+            for attempt = 1, 2 do
+                if attempt == 2 then notice("Re-aligning log " .. index .. "/" .. #queue .. "...") end
+                for _ = 1, (attempt == 1 and 8 or 4) do
+                    if not millReady() or not model.Parent or not section.Parent then break end
+                    if outputSeen() then observed = true; break end
+                    if changedLog() then break end
+                    started = true
+                    pcall(function()
+                        drag:FireServer(model)
+                        local targetFrame = primary
+                        local upright = math.abs(targetFrame.UpVector.Y) > 0.7
+                        if upright then targetFrame = turnedFrame(target, targetFrame) end
+                        if attempt == 2 then targetFrame = turnedFrame(target, targetFrame) end
+                        model:PivotTo(targetFrame * section.CFrame:Inverse() * model:GetPivot())
+                    end)
+                    task.wait(0.25)
+                end
+                if observed or not millReady() or not model.Parent or not intake.Parent
+                    or not section.Parent or changedLog() or attempt == 2 then break end
+                local retryAt = os.clock() + 5
+                while millReady() and model.Parent and intake.Parent and section.Parent
+                    and not changedLog() and os.clock() < retryAt do
+                    if outputSeen() then observed = true; break end
+                    task.wait(0.1)
+                end
+                if observed or not millReady() or not model.Parent or not intake.Parent
+                    or not section.Parent or changedLog() then break end
+            end
+
+            -- Release the drag after the final positioning attempt.
+            pcall(function() drag:FireServer(nil) end)
+            local deadline = os.clock() + waitSeconds
+            while millReady() and os.clock() < deadline do
+                if not observed and outputSeen() then observed = true end
+                if observed and not model.Parent then break end
+                if not millReady() then break end
+                task.wait(0.1)
+            end
+            outputConnection:Disconnect()
+
+            if not millReady() then
+                return "Sawmill unavailable. Processed " .. totals.processed .. " log(s) before stopping."
+            end
+            if observed and not model.Parent then
+                totals.processed += 1
             else
-                stats.failed += 1
+                totals.failed += 1
                 notice("Could not confirm log " .. index .. "; continuing.")
             end
         end
 
-        return "Auto Sawmill finished. Processed: " .. stats.processed
-            .. " | Too big: " .. stats.tooBig
-            .. " | Too small: " .. stats.tooSmall
-            .. " | Other failures: " .. stats.failed .. "."
+        return "Auto Sawmill complete. Processed: " .. totals.processed
+            .. " | Too big: " .. totals.tooBig
+            .. " | Too small: " .. totals.tooSmall
+            .. " | Other failures: " .. totals.failed .. "."
     end
     local function selectMillAt(current, position, viewport)
         if job ~= current or not selecting or current.phase ~= "mill" then return end
