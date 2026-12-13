@@ -4519,11 +4519,17 @@ local DismemberTree = (function()
         selecting = false
     end
     local function notice(message)
-        if job and job.notice then
-            Notifications.update(job.notice, message)
-        else
-            Notifications.show("Dismember Tree", message, 4, "DismemberTree")
+        if message == lastNotice and (os.clock() - (lastNoticeAt or 0)) < 1.5 then
+            return
         end
+        lastNotice = message
+        lastNoticeAt = os.clock()
+        local kind = "info"
+        if string.find(message, "error") then kind = "error"
+        elseif string.find(message, "warn") then kind = "warn"
+        elseif string.find(message, "ok") then kind = "ok"
+        end
+        toast(kind, message)
     end
     local function finish(current, message, destroyed)
         if job ~= current then return end
