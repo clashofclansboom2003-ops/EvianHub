@@ -159,6 +159,7 @@ end
 
 
 -- Draw icons with Roblox GUI shapes: no text glyphs, external images, or asset IDs.
+local function makeIcon(parent, kind, color, size, x)
 	size, color = size or 14, color or C.muted
 	local holder = new("Frame", { Name = "DrawnIcon", Parent = parent, BackgroundTransparency = 1,
 		BorderSizePixel = 0, Size = UDim2.new(0, size, 0, size),
