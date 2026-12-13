@@ -724,10 +724,13 @@ function DeveloperConsole:_makeDetails(entry, parentRow)
 	local top = new("Frame", { Parent = box, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1 })
 	label({ Parent = top, Size = UDim2.new(0.6, 0, 1, 0), Text = isErr and "FULL ERROR MESSAGE" or "FULL MESSAGE",
 		Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = C.muted })
-	local col = button(top, "Collapse", UDim2.new(0, 88, 1, 0))
-	col.AnchorPoint = Vector2.new(1, 0); col.Position = UDim2.new(1, 0, 0, 0); col.TextColor3 = C.muted
-	col.TextXAlignment = Enum.TextXAlignment.Left; pad(col, 25, 0, 6, 0)
-	makeIcon(col, "collapse", C.muted, 12, 7)
+	local col = button(top, "", UDim2.new(0, 88, 1, 0))
+	col.AnchorPoint = Vector2.new(1, 0); col.Position = UDim2.new(1, 0, 0, 0)
+	local collapseText = label({ Name = "ActionText", Parent = col, Position = UDim2.new(0, 27, 0, 0),
+		Size = UDim2.new(1, -31, 1, 0), Text = "Collapse", Font = Enum.Font.GothamMedium,
+		TextSize = 12, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center, ZIndex = col.ZIndex + 1 })
+	makeIcon(col, "collapse", C.muted, 12, 8)
 	col.Activated:Connect(function() self.expanded[entry.id] = nil; self:_refresh(true) end)
 
 	label({ Parent = box, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
@@ -796,10 +799,13 @@ function DeveloperConsole:_makeRow(entry, order)
 	end)
 
 	if isErr then
-		local cp = button(head, "Copy Error", UDim2.new(0, 90, 0, 26))
-		cp.Position = UDim2.new(1, -36 - 8 - 90, 0.5, -13); cp.TextSize = 11
-		cp.TextXAlignment = Enum.TextXAlignment.Left; pad(cp, 25, 0, 5, 0)
-		makeIcon(cp, "copy", rgb(255, 255, 255), 12, 7)
+		local cp = button(head, "", UDim2.new(0, 90, 0, 26))
+		cp.Position = UDim2.new(1, -36 - 8 - 90, 0.5, -13)
+		local copyErrorText = label({ Name = "ActionText", Parent = cp, Position = UDim2.new(0, 27, 0, 0),
+			Size = UDim2.new(1, -30, 1, 0), Text = "Copy Error", Font = Enum.Font.GothamMedium,
+			TextSize = 11, TextColor3 = rgb(255, 255, 255), TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Center, ZIndex = cp.ZIndex + 1 })
+		makeIcon(cp, "copy", rgb(255, 255, 255), 12, 8)
 		cp.BackgroundColor3 = expanded and C.red or rgb(52, 28, 32)
 		cp.TextColor3 = rgb(255, 255, 255)
 		cp:FindFirstChildOfClass("UIStroke").Color = expanded and C.red or rgb(86, 42, 48)
