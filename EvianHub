@@ -1010,7 +1010,7 @@ local function buildWood()
 	addButton(wl, { id = "wood_view_lonecave", label = "View LoneCave", icon = Icons.eye, pos = N(0.5, 4, 1, -38), size = N(0.5, -4, 0, 38) })
 	local _, mc = card(pg, O(344, 0), O(472, 202), "Milling & Cutting Controls", "TOOLS")
 	local hw = N(0.5, -4, 0, 40)
-	addToggle(mc, { id = "wood_auto_sawmill", label = "Auto sawmill", default = true, pos = O(0, 0), size = hw })
+	addToggle(mc, { id = "wood_auto_sawmill", label = "Auto sawmill", default = false, pos = O(0, 0), size = hw })
 	addToggle(mc, { id = "wood_click_sell", label = "Click sell", default = false, pos = N(0.5, 4, 0, 0), size = hw })
 	addToggle(mc, { id = "wood_plank_lasso", label = "Plank lasso", default = false, pos = O(0, 48), size = hw })
 	addToggleButton(mc, { id = "wood_cutter_1x1", label = "1x1 cutter", icon = "✂", pos = N(0.5, 4, 0, 48), size = hw })
@@ -3724,7 +3724,7 @@ local DismemberTree = (function()
             end
             if not branch then
                 if blockedAny then return "No clear spot near the remaining branches; stopped after " .. count .. "." end
-                return "Finished " .. count .. " cut(s). Check the logs."
+                return "Finished " .. count .. " cut(s). Check the logs.", pieces
             end
             tree = piece
             if branch.length <= 0.05 then
@@ -3821,9 +3821,215 @@ local DismemberTree = (function()
         if current.cancelled then return "Stopped after " .. count .. " branch(es)." end
         if count >= 256 then return "Stopped at the branch limit; check the remaining tree." end
         return "Character changed; stopped after " .. count .. " branch(es)."
+    local function selectedMill(target)
+        local playersModels = workspace:FindFirstChild("PlayerModels")
+        if not playersModels then return nil, "Placed sawmills are not loaded." end
+        local ancestor = target
+        while ancestor and ancestor ~= playersModels do
+            if ancestor:IsA("Model") and ancestor:IsDescendantOf(playersModels) then
+                local name = ancestor:FindFirstChild("ItemName")
+                local intake = ancestor:FindFirstChild("Particles")
+                if name and name:IsA("StringValue") and name.Value:match("^Sawmill")
+                    and intake and intake:IsA("BasePart") then
+                    return ancestor, intake, name.Value
+                end
+            end
+            ancestor = ancestor.Parent
+        end
+        return nil, "Tap one of your placed sawmills."
+    end
+    local function feedLogs(current, mill, intake, millName)
+        local storage = game:GetService("ReplicatedStorage")
+        local interaction = storage:FindFirstChild("Interaction")
+        local drag = interaction and interaction:FindFirstChild("ClientIsDragging")
+        local requestOwner = interaction and interaction:FindFirstChild("ClientRequestOwnership")
+        local logs = workspace:FindFirstChild("LogModels")
+        if not drag or not drag:IsA("RemoteEvent") or not logs then
+            return "LT2 log controls are not loaded; try again."
+        end
+        if requestOwner and not requestOwner:IsA("RemoteEvent") then requestOwner = nil end
+
+        local maxLengths = {
+            Sawmill = 10.9, Sawmill2 = 10.9, Sawmill3 = 10.9,
+            Sawmill4 = 10.9, Sawmill4L = 19.5
+        }
+        local maxLength = maxLengths[millName]
+        local stats = {processed = 0, tooBig = 0, tooSmall = 0, failed = 0}
+        local queue = {}
+        for _, model in ipairs(current.pieces or {}) do
+            if model and model.Parent == logs and ownerIsLocal(model) then
+                local section
+                for _, child in ipairs(model:GetChildren()) do
+                    if child:IsA("BasePart") and child.Name == "WoodSection" then
+                        if section then section = nil; break end
+                        section = child
+                    end
+                end
+                if section and not section.Anchored then
+                    table.insert(queue, {model = model, section = section})
+                end
+            end
+        end
+        if #queue == 0 then return "No eligible logs from the selected tree were found." end
+
+        local function millReady()
+            local playersModels = workspace:FindFirstChild("PlayerModels")
+            return alive(current) and playersModels and mill:IsDescendantOf(playersModels)
+                and intake:IsDescendantOf(mill)
+        end
+        local function intakeClear()
+            local params = OverlapParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {mill, current.character}
+            params.RespectCanCollide = false
+            for _, part in ipairs(workspace:GetPartBoundsInBox(intake.CFrame, Vector3.new(8, 8, 8), params)) do
+                if part:IsA("BasePart") and part.Name == "WoodSection" then return false end
+            end
+            return true
+        end
+        local function waitForClear()
+            local deadline = os.clock() + 35
+            local clearSince
+            while millReady() and os.clock() < deadline do
+                if intakeClear() then
+                    clearSince = clearSince or os.clock()
+                    if os.clock() - clearSince >= 0.6 then return true end
+                else
+                    clearSince = nil
+                end
+                task.wait(0.1)
+            end
+            return false
+        end
+        local function outputObserved(model, section, before)
+            if model.Parent ~= logs or section.Parent ~= model then return true end
+            for _, candidate in ipairs(logs:GetChildren()) do
+                if candidate ~= model and candidate:IsA("Model")
+                    and candidate:FindFirstChild("RecentlyCut")
+                    and ownerIsLocal(candidate) then
+                    return true
+                end
+            end
+            for _, child in ipairs(model:GetChildren()) do
+                if child ~= section and child.Name == "RecentlyCut" then return true end
+            end
+            return false
+        end
+
+        for index, entry in ipairs(queue) do
+            if not millReady() then return "Sawmill unavailable; stopped early." end
+            local model, section = entry.model, entry.section
+            if model.Parent ~= logs or section.Parent ~= model then
+                stats.failed += 1
+                continue
+            end
+            local length = section.Size.Y
+            -- LT2's standard sawmills accept up to 10.9 studs; the large
+            -- Sawmill4L accepts up to 19.5 studs (reference-script limits).
+            if maxLength and length > maxLength then
+                stats.tooBig += 1
+                notice("Skipping oversized log (" .. stats.tooBig .. ").")
+                continue
+            end
+            -- A tiny remnant below half a stud cannot be reliably presented
+            -- to the intake; skip it rather than repeatedly jamming the feed.
+            if length < 0.5 or math.min(section.Size.X, section.Size.Z) < 0.15 then
+                stats.tooSmall += 1
+                notice("Skipping undersized log (" .. stats.tooSmall .. ").")
+                continue
+            end
+            notice("Waiting for sawmill intake (" .. index .. "/" .. #queue .. ")...")
+            if not waitForClear() then
+                if not alive(current) then break end
+                return "Sawmill intake did not clear; stopped after " .. stats.processed .. " processed log(s)."
+            end
+            if not millReady() then break end
+            if model.Parent ~= logs or section.Parent ~= model then
+                stats.failed += 1
+                continue
+            end
+
+            notice("Positioning log " .. index .. "/" .. #queue .. "...")
+            if requestOwner then
+                pcall(function() requestOwner:FireServer(section) end)
+            end
+            pcall(function() drag:FireServer(model) end)
+            task.wait(0.2)
+            if not millReady() then break end
+            if model.Parent ~= logs or section.Parent ~= model then
+                stats.failed += 1
+                continue
+            end
+
+            -- Use the selected mill's live inlet CFrame on every log. This
+            -- automatically follows the mill if it is rotated or relocated.
+            local inletOffset = intake.CFrame.UpVector * (intake.Size.Y / 2 + math.min(0.6, section.Size.X / 2))
+            local targetPosition = intake.Position + inletOffset
+            local targetRotation = intake.CFrame - intake.CFrame.Position
+            local before = #logs:GetChildren()
+            local placed, placeError = pcall(function()
+                section.CFrame = CFrame.new(targetPosition) * targetRotation
+            end)
+            if not placed then
+                stats.failed += 1
+                warn("[EvianHub] Auto Sawmill placement:", placeError)
+                pcall(function() drag:FireServer(nil) end)
+                continue
+            end
+            task.wait(0.15)
+            -- Release the log so the sawmill's own conveyor/cutting logic can
+            -- take over; do not keep dragging it while waiting for processing.
+            pcall(function() drag:FireServer(nil) end)
+
+            local deadline = os.clock() + math.clamp(length * 2.5, 12, 45)
+            local processed = false
+            while millReady() and os.clock() < deadline do
+                if outputObserved(model, section, before) then
+                    processed = true
+                    break
+                end
+                task.wait(0.15)
+            end
+            if processed then
+                stats.processed += 1
+            else
+                stats.failed += 1
+                notice("Could not confirm log " .. index .. "; continuing.")
+            end
+        end
+
+        return "Auto Sawmill finished. Processed: " .. stats.processed
+            .. " | Too big: " .. stats.tooBig
+            .. " | Too small: " .. stats.tooSmall
+            .. " | Other failures: " .. stats.failed .. "."
+    end
+    local function selectMillAt(current, position, viewport)
+        if job ~= current or not selecting or current.phase ~= "mill" then return end
+        local camera = workspace.CurrentCamera
+        if not camera then notice("Camera is not ready."); return end
+        local ray = viewport and camera:ViewportPointToRay(position.X, position.Y)
+            or camera:ScreenPointToRay(position.X, position.Y)
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {current.character}
+        params.IgnoreWater = true
+        local result = workspace:Raycast(ray.Origin, ray.Direction * 5000, params)
+        local mill, intake, millName = selectedMill(result and result.Instance)
+        if not mill then notice(intake); return end
+        disconnectSelection()
+        current.mill, current.intake, current.millName = mill, intake, millName
+        notice("Sawmill selected. Feeding the selected tree's logs...")
+        task.spawn(function()
+            local ok, message = pcall(feedLogs, current, mill, intake, millName)
+            if not ok then
+                warn("[EvianHub] Auto Sawmill:", message)
+                message = "Auto Sawmill stopped because of an unexpected error."
+            end
+            finish(current, message, current.destroyed)
+        end)
     end
     local function selectAt(current, position, viewport)
-        if job ~= current or not selecting then return end
+        if job ~= current or not selecting or current.phase == "mill" then return end
         local camera = workspace.CurrentCamera
         if not camera or not current.character then notice("Your character or camera is not ready."); return end
         local ray = viewport and camera:ViewportPointToRay(position.X, position.Y)
@@ -3837,18 +4043,40 @@ local DismemberTree = (function()
         if not tree then notice(problem); return end
         if not alive(current) then finish(current, "Character changed; selection stopped."); return end
         current.origin = current.root.CFrame
-        -- Keep the selection tap from reaching BTools even if its listener was
-        -- connected after the selection listener during the same input event.
         disconnectSelection()
-        notice("Tree selected. Preparing to cut branches...")
+        notice(current.auto and "Tree selected. Checking its branches..." or "Tree selected. Preparing to cut branches...")
         task.spawn(function()
-            local ok, result = pcall(run, current, tree, class)
+            local ok, resultText, pieces = pcall(run, current, tree, class)
             if not ok then
-                warn("Evian Dismember Tree:", result)
-                result = "Dismembering stopped; check the console for details."
+                warn("Evian Dismember Tree:", resultText)
+                resultText = "Dismembering stopped; check the console for details."
             end
-            finish(current, result, current.destroyed)
+            if current.auto and ok and type(pieces) == "table" and alive(current) then
+                current.pieces = pieces
+                current.phase = "mill"
+                selecting = true
+                notice("Tree ready. Tap your placed sawmill, then confirm by tapping it again.")
+                inputConn = UserInputService.InputBegan:Connect(function(input, processed)
+                    if processed then return end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        selectMillAt(current, input.Position, false)
+                    elseif input.KeyCode == Enum.KeyCode.Escape then
+                        stop()
+                    end
+                end)
+                touchConn = UserInputService.TouchTapInWorld:Connect(function(position, processed)
+                    if not processed then selectMillAt(current, position, true) end
+                end)
+                task.delay(60, function()
+                    if job == current and selecting and current.phase == "mill" then
+                        finish(current, "Sawmill selection timed out.")
+                    end
+                end)
+            else
+                finish(current, resultText, current.destroyed)
+            end
         end)
+    end
     end
     local function stop()
         if not job then return end
@@ -3856,7 +4084,7 @@ local DismemberTree = (function()
         current.cancelled = true
         if selecting then finish(current, "Selection cancelled.") else notice("Stopping...") end
     end
-    local function start()
+    local function start(autoMode)
         if job then stop(); return end
         if GetTree.isActive() then
             Notifications.show("Dismember Tree", "Stop Get Tree before starting.", 4, "DismemberTree")
@@ -3873,12 +4101,14 @@ local DismemberTree = (function()
             Notifications.show("Dismember Tree", "Your character is not ready.", 4, "DismemberTree")
             return
         end
-        local current = {character = character, humanoid = humanoid, root = root}
+        local current = {character = character, humanoid = humanoid, root = root, auto = autoMode == true}
         job = current
         selecting = true
         paint(true)
         Notifications.clear("DismemberTree")
-        current.notice = Notifications.show("Dismember Tree", "Tap your felled tree to dismember it. Tap Stop in Wood to cancel.")
+        current.notice = Notifications.show(current.auto and "Auto Sawmill" or "Dismember Tree",
+            current.auto and "Tap your felled tree to process it. Tap again to select your sawmill. Toggle Auto Sawmill off to cancel."
+                or "Tap your felled tree to dismember it. Tap Stop in Wood to cancel.")
         inputConn = UserInputService.InputBegan:Connect(function(input, processed)
             if processed then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -3892,7 +4122,7 @@ local DismemberTree = (function()
         end)
         -- Keep the current hub open while the operation runs.
         task.delay(60, function()
-            if job == current and selecting then finish(current, "Tree selection timed out.") end
+            if job == current and selecting and current.phase ~= "mill" then finish(current, "Tree selection timed out.") end
         end)
     end
     local respawnConn = LocalPlayer.CharacterAdded:Connect(function()
@@ -3910,11 +4140,23 @@ local DismemberTree = (function()
             finish(current, "Stopped.", true)
         end
     end
-    return { start = start, cleanup = cleanup, isActive = function() return job ~= nil end }
+    return {
+        start = start,
+        stop = stop,
+        cleanup = cleanup,
+        isActive = function() return job ~= nil end
+    }
 end)()
 
 Hub:On("wood_dismember_tree", function()
-    DismemberTree.start()
+    DismemberTree.start(false)
+end)
+Hub:On("wood_auto_sawmill", function(enabled)
+    if enabled then
+        DismemberTree.start(true)
+    else
+        DismemberTree.stop()
+    end
 end)
 screenGui.Destroying:Connect(DismemberTree.cleanup)
 
