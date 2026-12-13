@@ -1810,7 +1810,7 @@ end)()
 --================================================================================
 -- ROBLOX / DELTA GRAPHICAL ADAPTER (fills in ui_adapter_template.lua)
 --================================================================================
-local DEMO = true   -- set to false to remove the sample messages
+local DEMO = false   -- set to false to remove the sample messages
 
 local env = (getgenv and getgenv()) or _G
 local Players = game:GetService("Players")
