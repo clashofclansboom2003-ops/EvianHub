@@ -1,20 +1,20 @@
-Investigation started: 2026-12-13 10:18:28
-CHECKPOINT | objects=15700 | pending=119
-CHECKPOINT | objects=31300 | pending=4920
-CHECKPOINT | objects=49300 | pending=3965
-CHECKPOINT | objects=67400 | pending=2235
-CHECKPOINT | objects=85500 | pending=1062
-CHECKPOINT | objects=103500 | pending=82
-CHECKPOINT | objects=121500 | pending=104
-CHECKPOINT | objects=139600 | pending=65
-CHECKPOINT | objects=157600 | pending=84
-CHECKPOINT | objects=175700 | pending=81
-CHECKPOINT | objects=193800 | pending=169
-CHECKPOINT | objects=211800 | pending=146
+Investigation started: 2026-12-13 10:52:30
+CHECKPOINT | objects=15900 | pending=47
+CHECKPOINT | objects=34000 | pending=103
+CHECKPOINT | objects=52100 | pending=90
+CHECKPOINT | objects=70200 | pending=112
+CHECKPOINT | objects=88200 | pending=128
+CHECKPOINT | objects=106300 | pending=42
+CHECKPOINT | objects=124300 | pending=112
+CHECKPOINT | objects=142400 | pending=47
+CHECKPOINT | objects=160500 | pending=122
+CHECKPOINT | objects=178500 | pending=4106
+CHECKPOINT | objects=196600 | pending=2092
+CHECKPOINT | objects=214600 | pending=569
 SCAN COMPLETE
-Objects inspected: 228719
-Name/path matches: 1328
-Scripts catalogued: 621
+Objects inspected: 222482
+Name/path matches: 2388
+Scripts catalogued: 541
 Errors: 0
-Elapsed seconds: 38
-Output folder: EvianDumper/Investigations/Remotes_Deep_20261213_101828
+Elapsed seconds: 37
+Output folder: EvianDumper/Investigations/Sawmills_Deep_20261213_105230
