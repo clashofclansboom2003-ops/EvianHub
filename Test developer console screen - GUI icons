@@ -159,7 +159,6 @@ end
 
 
 -- Draw icons with Roblox GUI shapes: no text glyphs, external images, or asset IDs.
-local function makeIcon(parent, kind, color, size, x)
 	size, color = size or 14, color or C.muted
 	local holder = new("Frame", { Name = "DrawnIcon", Parent = parent, BackgroundTransparency = 1,
 		BorderSizePixel = 0, Size = UDim2.new(0, size, 0, size),
@@ -324,7 +323,6 @@ function DeveloperConsole:_build(parent, o)
 		Size = UDim2.new(0.32, 0, 0, 28), BackgroundColor3 = C.field })
 	round(sbox, 6); stroke(sbox)
 	new("UISizeConstraint", { Parent = sbox, MinSize = Vector2.new(150, 28), MaxSize = Vector2.new(260, 28) })
-	makeIcon(sbox, "search", C.muted, 14, 9)
 	local tb = new("TextBox", { Parent = sbox, BackgroundTransparency = 1, Position = UDim2.new(0, 28, 0, 0),
 		Size = UDim2.new(1, -52, 1, 0), Text = "", PlaceholderText = "Search logs, features, errors…",
 		PlaceholderColor3 = C.muted, TextColor3 = C.text, Font = Enum.Font.Gotham, TextSize = 12,
@@ -332,7 +330,6 @@ function DeveloperConsole:_build(parent, o)
 	local sclear = new("TextButton", { Parent = sbox, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(0, 20, 0, 20), Text = "", TextColor3 = C.muted,
 		Font = Enum.Font.GothamMedium, TextSize = 11, Visible = false })
-	makeIcon(sclear, "close", C.muted, 10, 5)
 	self.searchBox, self.searchClear = tb, sclear
 	tb:GetPropertyChangedSignal("Text"):Connect(function()
 		self.search = tb.Text; sclear.Visible = tb.Text ~= ""; self:_refresh(false)
@@ -395,7 +392,6 @@ function DeveloperConsole:_build(parent, o)
 		BorderSizePixel = 0, Visible = false })
 	new("Frame", { Parent = banner, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0),
 		Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = rgb(90, 66, 20), BorderSizePixel = 0 })
-	makeIcon(banner, "info", C.amber, 14, 10)
 	self.bannerText = label({ Parent = banner, Position = UDim2.new(0, 30, 0, 0), Size = UDim2.new(1, -170, 1, 0),
 		TextColor3 = rgb(236, 200, 120), TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
 	local rs = button(banner, "Resume Stream", UDim2.new(0, 116, 0, 26))
@@ -416,7 +412,6 @@ function DeveloperConsole:_build(parent, o)
 		Size = UDim2.new(1, -20, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 })
 	list(empty, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center)	local eicon = new("Frame", { Parent = empty, Size = UDim2.new(0, 36, 0, 36), BackgroundColor3 = C.btn, LayoutOrder = 1 })
 	round(eicon, 18); stroke(eicon)
-	makeIcon(eicon, "terminal", C.muted, 19, 8)
 	self.emptyTitle = label({ Parent = empty, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold,
 		TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center })
 	self.emptyDesc = label({ Parent = empty, LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
@@ -435,7 +430,6 @@ function DeveloperConsole:_build(parent, o)
 		BackgroundTransparency = 1 })
 	local mi = new("Frame", { Parent = top, Size = UDim2.new(0, 32, 0, 32), BackgroundColor3 = rgb(48, 18, 22) })
 	round(mi, 7); stroke(mi, rgb(110, 36, 44))
-	makeIcon(mi, "trash", rgb(255, 100, 100), 17, 7)
 	local mt = new("Frame", { Parent = top, Position = UDim2.new(0, 42, 0, 0), Size = UDim2.new(1, -42, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 })
 	list(mt, Enum.FillDirection.Vertical, 3)
@@ -451,7 +445,6 @@ function DeveloperConsole:_build(parent, o)
 	local confirm = button(brow, "Clear All Logs"); confirm.LayoutOrder = 2; confirm.Size = UDim2.new(0, 124, 0, 30)
 	confirm.AutomaticSize = Enum.AutomaticSize.None; confirm.Font = Enum.Font.GothamBold
 	confirm.TextXAlignment = Enum.TextXAlignment.Left; pad(confirm, 29, 0, 7, 0)
-	makeIcon(confirm, "trash", rgb(255, 255, 255), 14, 8)
 	styleButton(confirm, "danger")
 	cancel.Activated:Connect(function() self:_setConfirming(false) end)
 	confirm.Activated:Connect(function() self:Clear() end)
@@ -730,7 +723,6 @@ function DeveloperConsole:_makeDetails(entry, parentRow)
 		Size = UDim2.new(1, -31, 1, 0), Text = "Collapse", Font = Enum.Font.GothamMedium,
 		TextSize = 12, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center, ZIndex = col.ZIndex + 1 })
-	makeIcon(col, "collapse", C.muted, 12, 8)
 	col.Activated:Connect(function() self.expanded[entry.id] = nil; self:_refresh(true) end)
 
 	label({ Parent = box, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
@@ -792,7 +784,6 @@ function DeveloperConsole:_makeRow(entry, order)
 		Size = UDim2.new(0, 26, 0, 26), BackgroundColor3 = expanded and rgb(44, 47, 56) or C.btn, BorderSizePixel = 0,
 		Text = "", TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 14 })
 	round(chev, 6); stroke(chev)
-	makeIcon(chev, expanded and "collapse" or "expand", C.text, 13, 6)
 	chev.Activated:Connect(function()
 		self.expanded[entry.id] = (not expanded) or nil
 		self:_refresh(true)
@@ -805,7 +796,6 @@ function DeveloperConsole:_makeRow(entry, order)
 			Size = UDim2.new(1, -30, 1, 0), Text = "Copy Error", Font = Enum.Font.GothamMedium,
 			TextSize = 11, TextColor3 = rgb(255, 255, 255), TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Center, ZIndex = cp.ZIndex + 1 })
-		makeIcon(cp, "copy", rgb(255, 255, 255), 12, 8)
 		cp.BackgroundColor3 = expanded and C.red or rgb(52, 28, 32)
 		cp.TextColor3 = rgb(255, 255, 255)
 		cp:FindFirstChildOfClass("UIStroke").Color = expanded and C.red or rgb(86, 42, 48)
