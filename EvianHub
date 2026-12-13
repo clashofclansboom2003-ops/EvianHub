@@ -4421,13 +4421,16 @@ AutoSawmillStage2 = (function()
                 end
                 local inward = directionDot > 0 and forward or -forward
                 local outward = -inward
+                -- Keep the frame right-handed when the inferred feed direction
+                -- is opposite the Particles LookVector.
+                local logRight = inward:Cross(up).Unit
                 local logHalfLength = boxSize.Y * 0.5
                 if logHalfLength <= 0 then error("The selected log has no measurable length.") end
 
                 -- Put the leading end just inside the loading mouth and keep
                 -- the rest of the log outside it, aligned with the mill axis.
                 local targetPosition = intakeFrame.Position + outward * math.max(0, logHalfLength - 0.12)
-                local targetBox = CFrame.fromMatrix(targetPosition, right, inward, up)
+                local targetBox = CFrame.fromMatrix(targetPosition, logRight, inward, up)
                 local pivot = logModel:GetPivot()
                 local targetPivot = targetBox * boxCFrame:ToObjectSpace(pivot)
 
