@@ -2196,8 +2196,8 @@ end
 
 -- Settings ---------------------------------------------------------
 local settingsSubs = {
-	{ "Themes & Accent", "◐" }, { "Scaling & Compact", "▢" }, { "Controls & Gestures", "☝" }, { "Animation & Audio", "≈" },
-	{ "Accessibility & Perf", "♿" }, { "Profiles & Backups", "▤" }, { "Privacy & Diagnostics", "⛉" }, { "Help & About", "?" },
+	{ "Themes & Accent", "eye" }, { "Scaling & Compact", "customize" }, { "Controls & Gestures", "target" }, { "Animation & Audio", "activity" },
+	{ "Accessibility & Perf", "shield" }, { "Profiles & Backups", "save" }, { "Privacy & Diagnostics", "shield" }, { "Help & About", "help" },
 }
 local function buildChoiceCards(parent, id, options, default)
 	local c = register({ id = id, type = "choice", label = id })
@@ -2251,8 +2251,9 @@ local function buildSettings()
 	end
 	Hub.settingsShow = function(n) showSub(n) end
 	for _, s in ipairs(settingsSubs) do
-		local b = make("TextButton", { Text = "  " .. s[2] .. "   " .. s[1], TextXAlignment = Enum.TextXAlignment.Left, Size = N(1, 0, 0, 40), BackgroundColor3 = "@raised", Font = F.bold, Parent = nav })
-		corner(b, 8)
+		local b = make("TextButton", { Text = s[1], TextXAlignment = Enum.TextXAlignment.Left, Size = N(1, 0, 0, 40), BackgroundColor3 = "@raised", Font = F.bold, Parent = nav })
+		corner(b, 8) pad(b, 36, 0, 8, 0)
+		drawIcon(b, s[2], "sub", 15, O(12, 12))
 		subBtns[s[1]] = b
 		local f = make("ScrollingFrame", { Position = O(274, 0), Size = O(542, 414), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, Visible = false, Parent = pg })
 		vlist(f, 12) pad(f, 0, 0, 4, 12)
@@ -2411,15 +2412,15 @@ local function buildHome()
 		local f = make("Frame", { Position = O((i - 1) * (w + 10.67), 0), Size = O(w, 66), BackgroundColor3 = "@panel", Parent = statusRow })
 		corner(f, 10) stroke(f, "border")
 		lbl(f, title, O(12, 8), N(1, -40, 0, 14), { Font = F.med, TextSize = 10, TextColor3 = "@sub" })
-		lbl(f, glyph, N(1, -28, 0, 6), O(18, 18), { TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Center })
+		drawIcon(f, glyph, "sub", 14, N(1, -26, 0, 7))
 		local b = lbl(f, big, O(12, 24), N(1, -20, 0, 18), { Font = F.bold, TextSize = 13 })
 		local s = lbl(f, small, O(12, 44), N(1, -20, 0, 16), { Font = F.mono, TextSize = 10, TextColor3 = "@sub", TextTruncate = Enum.TextTruncate.AtEnd })
 		return b, s
 	end
-	statusCard(1, "ENVIRONMENT", "Delta iOS", "iPhone SE · 60 FPS", "▯")
-	homeRefs.featBig, homeRefs.featSmall = statusCard(2, "ACTIVE FEATURES", "0 Enabled", "", "◧")
-	homeRefs.profBig, homeRefs.profSmall = statusCard(3, "ACTIVE PROFILE", Hub.ActiveProfile, "Saved 12m ago", "⚌")
-	statusCard(4, "HUB VERSION", "v" .. Hub.Version .. " Stable", "Created by " .. Hub.Creator, "✓")
+	statusCard(1, "ENVIRONMENT", "Delta iOS", "iPhone SE · 60 FPS", "phone")
+	homeRefs.featBig, homeRefs.featSmall = statusCard(2, "ACTIVE FEATURES", "0 Enabled", "", "activity")
+	homeRefs.profBig, homeRefs.profSmall = statusCard(3, "ACTIVE PROFILE", Hub.ActiveProfile, "Saved 12m ago", "profile")
+	statusCard(4, "HUB VERSION", "v" .. Hub.Version .. " Stable", "Created by " .. Hub.Creator, "check")
 
 	local qa, qb = card(pg, O(0, 156), O(478, 258), "Quick-Access Shortcuts")
 	homeRefs.shortcuts, homeRefs.qaTag = qb, nil
@@ -2444,8 +2445,9 @@ local function buildHome()
 				corner(t, 8) stroke(t, "border")
 				lbl(t, c.label, O(14, 28), N(1, -40, 0, 18), { Font = F.bold, TextSize = 12 })
 				lbl(t, c.category .. " · " .. (c.type == "button" and "Action" or (on and "Active" or "Off")), O(14, 48), N(1, -40, 0, 16), { TextColor3 = "@sub", TextSize = 11 })
-				local ind = c.type == "button" and Icons.play or (c.type == "toggle" and Icons.dot or Icons.chevron)
-				lbl(t, ind, N(1, -26, 0.5, -10), O(16, 20), { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 10, TextColor3 = (c.type == "toggle" and on) and "@ok" or "@dim" })
+				local ind = c.type == "button" and "play" or (c.type == "toggle" and "dot" or "chevron")
+				local indColor = (c.type == "toggle" and on) and "ok" or "dim"
+				drawIcon(t, ind, indColor, 13, N(1, -24, 0.5, -6.5))
 				t.Activated:Connect(function()
 					if not tapAllowed("short_" .. id) then return end
 					if c.invoke then c.invoke() elseif c.set and c.type == "toggle" then c.set(not Hub.State[id], false) else navigate(c.category) end
@@ -2528,7 +2530,7 @@ function Hub.openFavourites()
 				corner(r, 8) stroke(r, "border")
 				lbl(r, c.label, O(12, 0), N(1, -120, 1, 0), { Font = F.bold })
 				lbl(r, c.category, N(1, -50, 0, 0), O(80, 40), { AnchorPoint = V2(1, 0), TextColor3 = "@sub", TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right })
-				local star = lbl(r, pinned and Icons.star or Icons.starOff, N(1, -34, 0, 0), O(24, 40), { TextSize = 18, TextColor3 = pinned and "@warn" or "@dim", TextXAlignment = Enum.TextXAlignment.Center })
+				local star = drawIcon(r, pinned and "star" or "starOff", pinned and "warn" or "dim", 15, N(1, -30, 0.5, -7.5))
 				r.Activated:Connect(function()
 					if not tapAllowed("fav_" .. id) then return end
 					local idx = table.find(Hub.Favourites, id)
@@ -2536,8 +2538,8 @@ function Hub.openFavourites()
 					elseif #Hub.Favourites >= 4 then toast("warn", "Maximum of 4 pinned shortcuts") return
 					else table.insert(Hub.Favourites, id) end
 					local now = table.find(Hub.Favourites, id) ~= nil
-					star.Text = now and Icons.star or Icons.starOff
-					bindTheme(star, "TextColor3", now and "warn" or "dim")
+					star:Destroy()
+					star = drawIcon(r, now and "star" or "starOff", now and "warn" or "dim", 15, N(1, -30, 0.5, -7.5))
 					Hub:Emit("favourites_changed", Hub.Favourites)
 					Hub.rebuildShortcuts()
 				end)
@@ -2561,7 +2563,7 @@ function Hub.openActivity()
 					n = n + 1
 					local r = make("Frame", { Size = N(1, 0, 0, 34), BackgroundColor3 = "@inset", Parent = list })
 					corner(r, 8) stroke(r, "border")
-					lbl(r, Icons.dot, O(10, 0), O(14, 34), { TextSize = 9, TextColor3 = e.kind == "warn" and "@warn" or "@ok" })
+					drawIcon(r, "dot", e.kind == "warn" and "warn" or "ok", 7, O(13, 13))
 					lbl(r, e.text, O(28, 0), N(1, -90, 1, 0), { TextTruncate = Enum.TextTruncate.AtEnd })
 					lbl(r, e.time, N(1, -12, 0, 0), O(50, 34), { AnchorPoint = V2(1, 0), Font = F.mono, TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Right })
 				end
@@ -2719,18 +2721,21 @@ local function buildFloats()
 	local hubF = makeFloat("hub", 99, 29, function() return 10, 70 end, function()
 		if tapAllowed("float_hub") then setWindowVisible(not Hub.WindowVisible) end
 	end)
-	lbl(hubF.frame, Icons.logo .. "  EVIAN HUB", O(14, 0), N(1, -34, 1, 0), { Font = F.bold, TextSize = 11, TextColor3 = "@accent" })
+	drawIcon(hubF.frame, "logo", "accent", 13, O(10, 8))
+	lbl(hubF.frame, "EVIAN HUB", O(28, 0), N(1, -34, 1, 0), { Font = F.bold, TextSize = 11, TextColor3 = "@accent" })
 	local flyToggle
 	local flyF = makeFloat("fly", 78, 29, function() return 10, 109 end, function() if flyToggle then flyToggle() end end)
-	local flyLabel = lbl(flyF.frame, "", O(14, 0), N(1, -34, 1, 0), { Font = F.bold, TextSize = 11 })
-	local flyDot = lbl(flyF.frame, Icons.dot, N(1, -24, 0, 0), O(14, 29), { TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center })
+	local flyLabel = lbl(flyF.frame, "FLY", O(29, 0), N(1, -48, 1, 0), { Font = F.bold, TextSize = 11 })
+	local flyIcon = drawIcon(flyF.frame, "plane", "text", 13, O(10, 8))
+	local flyDot = drawIcon(flyF.frame, "dot", "dim", 6, N(1, -17, 0.5, -3))
 	local c = register({ id = "floating_fly", type = "toggle", label = "FLY", category = "Floating" })
 	local on = false
 	local function paint()
-		flyLabel.Text = Icons.plane .. (on and "  FLY ON" or "  FLY")
+		flyLabel.Text = on and "FLY ON" or "FLY"
 		flyF.frame.BackgroundColor3 = on and col("accent") or col("panel")
 		flyLabel.TextColor3 = on and col("bg") or col("text")
-		flyDot.TextColor3 = on and col("ok") or col("dim")
+		setDrawIconColor(flyIcon, on and col("bg") or col("text"))
+		setDrawIconColor(flyDot, on and col("ok") or col("dim"))
 		flyF.stroke.Color = on and col("accent") or col("primary")
 	end
 	onTheme(paint)
