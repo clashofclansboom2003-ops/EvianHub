@@ -1058,7 +1058,7 @@ local function addExpandable(parent, id, title, bodyText)
 	corner(box, 8) stroke(box, "border") vlist(box, 0)
 	local head = make("TextButton", { Size = N(1, 0, 0, 40), BackgroundTransparency = 1, Parent = box })
 	lbl(head, title, O(14, 0), N(1, -50, 1, 0), { Font = F.bold })
-	local arrow = lbl(head, Icons.chevron, N(1, -30, 0, 0), O(20, 40), { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = "@sub", TextSize = 16 })
+	local arrow = drawIcon(head, "chevron", "sub", 14, N(1, -26, 0.5, -7))
 	local body = lbl(box, bodyText, UDim2.new(), N(1, 0, 0, 0), { TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, TextColor3 = "@sub", TextYAlignment = Enum.TextYAlignment.Top, Visible = false })
 	pad(body, 14, 0, 14, 12)
 	local function set(open)
@@ -1080,7 +1080,10 @@ local function addListRow(parent, id, title, sub, right, onTap) -- registered ta
 	c.frame = b
 	lbl(b, title, O(14, 6), N(1, -80, 0, 18), { Font = F.bold })
 	lbl(b, sub or "", O(14, 25), N(1, -80, 0, 16), { TextColor3 = "@sub", TextSize = 11 })
-	if right then lbl(b, right, N(1, -14, 0, 0), N(0, 60, 1, 0), { AnchorPoint = V2(1, 0), TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Right, Font = F.bold, TextSize = 12 }) end
+	if right then
+		if right == Icons.chevron then drawIcon(b, "chevron", "sub", 12, N(1, -22, 0.5, -6))
+		else lbl(b, right, N(1, -14, 0, 0), N(0, 60, 1, 0), { AnchorPoint = V2(1, 0), TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Right, Font = F.bold, TextSize = 12 }) end
+	end
 	c.invoke = function()
 		Hub:Emit(id)
 		if onTap then onTap() end
@@ -1103,7 +1106,7 @@ end
 local header = make("Frame", { Size = N(1, 0, 0, Layout.headerH), BackgroundTransparency = 1, Parent = shell })
 local logoBox = make("Frame", { Position = O(12, 6), Size = O(32, 32), BackgroundColor3 = "@raised", Parent = header })
 corner(logoBox, 8) stroke(logoBox, "border")
-lbl(logoBox, Icons.logo, UDim2.new(), UDim2.fromScale(1, 1), { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 18, TextColor3 = "@accent" })
+drawIcon(logoBox, "logo", "accent", 18, N(0.5, -9, 0.5, -9))
 lbl(header, "Evian Hub", O(52, 0), O(70, 44), { Font = F.bold, TextSize = 12 })
 lbl(header, "v" .. Hub.Version, O(116, 0), O(50, 44), { Font = F.mono, TextSize = 11, TextColor3 = "@sub" })
 local headerDivider = make("Frame", { Position = O(166, 14), Size = O(1, 16), BackgroundColor3 = "@border", Parent = header })
@@ -1113,15 +1116,16 @@ local headerRight = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -12,
 hlist(headerRight, 8, Enum.HorizontalAlignment.Right)
 local statusPill = make("Frame", { Size = O(118, 32), BackgroundColor3 = "@inset", Parent = headerRight })
 corner(statusPill, 8) stroke(statusPill, "border")
-local statusDot = lbl(statusPill, Icons.dot, O(10, 0), O(14, 32), { TextColor3 = "@ok", TextSize = 9 })
+local statusDot = drawIcon(statusPill, "dot", "ok", 7, O(13, 12))
 local statusText = lbl(statusPill, "Delta · 38ms", O(26, 0), N(1, -30, 1, 0), { Font = F.mono, TextSize = 12 })
 function Hub:SetStatus(env, ping, ok)
 	statusText.Text = env .. (ping and (" · " .. ping .. "ms") or "")
-	bindTheme(statusDot, "TextColor3", ok == false and "danger" or "ok")
+	setDrawIconColor(statusDot, col(ok == false and "danger" or "ok"))
 end
-local function headerButton(glyph, name, onTap)
-	local b = make("TextButton", { Name = name, Text = glyph, TextSize = 15, Size = O(32, 32), BackgroundColor3 = "@inset", Font = F.bold, Parent = headerRight })
+local function headerButton(iconKind, name, onTap)
+	local b = make("TextButton", { Name = name, Text = "", Size = O(32, 32), BackgroundColor3 = "@inset", Parent = headerRight })
 	corner(b, 8) stroke(b, "border")
+	drawIcon(b, iconKind, "sub", 16, N(0.5, -8, 0.5, -8))
 	b.Activated:Connect(function() if tapAllowed("hdr_" .. name) then onTap(b) end end)
 	return b
 end
@@ -1141,13 +1145,15 @@ local function paintTabs()
 		t.btn.Font = active and F.bold or F.med
 		t.stroke.Transparency = active and 0 or 1
 		t.stroke.Color = col("border")
+		setDrawIconColor(t.icon, active and col("text") or col("sub"))
 	end
 end
 for _, name in ipairs(PAGE_NAMES) do
-	local b = make("TextButton", { Name = "Tab_" .. name, Text = Icons[name] .. "  " .. name, Size = O(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = "@raised", Parent = navScroll })
-	corner(b, 7) pad(b, 12, 0, 12, 0)
+	local b = make("TextButton", { Name = "Tab_" .. name, Text = name, TextXAlignment = Enum.TextXAlignment.Left, Size = O(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = "@raised", Parent = navScroll })
+	corner(b, 7) pad(b, 34, 0, 12, 0)
 	local st = stroke(b, "border")
-	tabs[name] = { btn = b, stroke = st }
+	local ic = drawIcon(b, Icons[name], "sub", 15, O(10, 9))
+	tabs[name] = { btn = b, stroke = st, icon = ic }
 	b.Activated:Connect(function() if tapAllowed("nav_" .. name) then navigate(name) end end)
 end
 onTheme(paintTabs)
@@ -1155,8 +1161,11 @@ onTheme(paintTabs)
 function setCompact(on)
 	Hub.Settings.compact = on
 	for name, t in pairs(tabs) do
-		t.btn.Text = on and Icons[name] or (Icons[name] .. "  " .. name)
-		t.btn.TextSize = on and 17 or 13
+		t.btn.Text = on and "" or name
+		t.btn.TextSize = 13
+		t.btn.TextXAlignment = on and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+		t.btn.Size = O(0, on and 34 or 32)
+		t.icon.Position = on and N(0.5, -7.5, 0.5, -7.5) or O(10, 9)
 	end
 	creatorLabel.Visible = not on
 	headerDivider.Visible = not on
