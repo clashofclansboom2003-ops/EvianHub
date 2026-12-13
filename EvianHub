@@ -3657,10 +3657,7 @@ local DismemberTree = (function()
                     local terrainClear = false
                     if terrain then
                         local ok, clear = pcall(function()
-                            -- Check terrain only in the character's body space.
-                            -- Including the ground/support area falsely marks normal
-                            -- terrain as an obstruction and rejects every elevated spot.
-                            local lower = standing - Vector3.new(2, 1.5, 2)
+                            local lower = supportCenter - Vector3.new(2, 0.25, 2)
                             local upper = standing + Vector3.new(2, 2, 2)
                             local _, occupancy = terrain:ReadVoxels(Region3.new(lower, upper):ExpandToGrid(4), 4)
                             for _, plane in ipairs(occupancy) do
@@ -4293,210 +4290,6 @@ AutoSawmillStage2 = (function()
     local preparedLogs = nil
     local lastClassification = nil
 
-    local feedingJob = nil
-    local function stage4Alive(job)
-        return feedingJob == job and not job.cancelled
-            and job.character == LocalPlayer.Character
-            and job.humanoid and job.humanoid.Parent == job.character
-            and job.humanoid.Health > 0
-            and job.root and job.root.Parent == job.character
-    end
-
-    local function runStage4(selection)
-        local classification = lastClassification
-        if not classification or classification.sawmill ~= (selection.sawmill and selection.sawmill.model) then
-            selectionToast("warn", "Stage 4 stopped: Stage 3 classification is unavailable.")
-            return
-        end
-        local playerModels = workspace:FindFirstChild("PlayerModels")
-        local logsFolder = workspace:FindFirstChild("LogModels")
-        local mill = selection.sawmill
-        local model = mill and mill.model
-        local intake = mill and mill.intake
-        if not playerModels or not logsFolder or not model or not model:IsDescendantOf(playerModels)
-            or not intake or not intake:IsDescendantOf(model) then
-            selectionToast("warn", "Stage 4 stopped: the selected sawmill or log folder is unavailable.")
-            return
-        end
-        local owner = model:FindFirstChild("Owner")
-        if owner and owner:IsA("ObjectValue") and owner.Value ~= LocalPlayer then
-            selectionToast("warn", "Stage 4 stopped: sawmill ownership changed.")
-            return
-        end
-        local settings = model:FindFirstChild("Settings")
-        local dimX = settings and settings:FindFirstChild("DimX")
-        local dimZ = settings and settings:FindFirstChild("DimZ")
-        if not dimX or not dimZ or tonumber(dimX.Value) ~= classification.x
-            or tonumber(dimZ.Value) ~= classification.y then
-            selectionToast("warn", "Stage 4 stopped: sawmill settings changed since classification.")
-            return
-        end
-
-        local interaction = game:GetService("ReplicatedStorage"):FindFirstChild("Interaction")
-        local drag = interaction and interaction:FindFirstChild("ClientIsDragging")
-        local requestOwner = interaction and interaction:FindFirstChild("ClientRequestOwnership")
-        if not drag or not drag:IsA("RemoteEvent") then
-            selectionToast("warn", "Stage 4 cannot start: the existing log-drag interaction is unavailable.")
-            return
-        end
-        if requestOwner and not requestOwner:IsA("RemoteEvent") then requestOwner = nil end
-
-        local character = LocalPlayer.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        if not character or not humanoid or humanoid.Health <= 0 or not root then
-            selectionToast("warn", "Stage 4 stopped: your character is not ready.")
-            return
-        end
-        local job = {character = character, humanoid = humanoid, root = root, cancelled = false}
-        feedingJob = job
-
-        local suitable = {}
-        for _, entry in ipairs(classification.logs or {}) do
-            if entry.category == "suitable" and entry.model then
-                table.insert(suitable, entry)
-            end
-        end
-        if #suitable == 0 then
-            feedingJob = nil
-            selectionToast("info", "Stage 4 complete. There are no suitable logs to feed.")
-            return
-        end
-
-        local processed, failed, skipped = 0, 0, 0
-        selectionToast("info", "Stage 4 · Starting automatic feeding of " .. #suitable .. " suitable log(s).")
-        local ok, problem = pcall(function()
-            for index, entry in ipairs(suitable) do
-                if not stage4Alive(job) then break end
-                if not model.Parent or not model:IsDescendantOf(playerModels)
-                    or not intake.Parent or not intake:IsDescendantOf(model) then
-                    error("Selected sawmill became unavailable.")
-                end
-                local currentSettings = model:FindFirstChild("Settings")
-                local currentX = currentSettings and currentSettings:FindFirstChild("DimX")
-                local currentY = currentSettings and currentSettings:FindFirstChild("DimZ")
-                if not currentX or not currentY
-                    or tonumber(currentX.Value) ~= classification.x
-                    or tonumber(currentY.Value) ~= classification.y then
-                    error("Sawmill settings changed during feeding.")
-                end
-
-                local logModel = entry.model
-                local logOwner = logModel and logModel:FindFirstChild("Owner")
-                if not logModel or not logModel:IsA("Model") or not logModel:IsDescendantOf(logsFolder)
-                    or not logOwner or not logOwner:IsA("ObjectValue") or logOwner.Value ~= LocalPlayer then
-                    skipped += 1
-                    selectionToast("warn", "Stage 4 · Skipping log " .. index .. ": it is no longer an owned loaded log.")
-                    continue
-                end
-
-                local sections = {}
-                for _, part in ipairs(logModel:GetChildren()) do
-                    if part:IsA("BasePart") and part.Name == "WoodSection" then
-                        table.insert(sections, part)
-                    end
-                end
-                if #sections == 0 then
-                    skipped += 1
-                    selectionToast("warn", "Stage 4 · Skipping log " .. index .. ": no WoodSection is available.")
-                    continue
-                end
-
-                -- The log's local Y axis is its length axis. Determine which
-                -- way points INTO the mill by comparing the captured intake
-                -- direction with the placed sawmill's own bounding-box centre.
-                -- This avoids guessing a world direction or placing the log's
-                -- centre directly on the mouth.
-                local intakeFrame = intake.CFrame
-                local right = intakeFrame.RightVector
-                local forward = intakeFrame.LookVector
-                local up = intakeFrame.UpVector
-                if right.Magnitude < 0.99 or forward.Magnitude < 0.99 or up.Magnitude < 0.99 then
-                    error("Sawmill intake orientation is invalid.")
-                end
-
-                -- Use the actual WoodSection that Stage 3 measured. A Model
-                -- bounding box can have a different orientation from the log's
-                -- length axis, so it must not be used to orient the feed.
-                local referenceSection = sections[1]
-                local millBoxCFrame = model:GetBoundingBox()
-                local towardMill = millBoxCFrame.Position - intakeFrame.Position
-                local directionDot = towardMill:Dot(forward)
-                if math.abs(directionDot) < 0.05 then
-                    error("Could not determine which side of the intake faces into the sawmill.")
-                end
-                local inward = directionDot > 0 and forward or -forward
-                local outward = -inward
-                -- WoodSection.Size.Y is the same length axis used by Stage 3.
-                -- Build a target frame for that section, then preserve the
-                -- model's exact offset from the section when moving the model.
-                local logRight = inward:Cross(up).Unit
-                local logHalfLength = referenceSection.Size.Y * 0.5
-                if logHalfLength <= 0 then error("The selected log has no measurable length.") end
-
-                -- Place the leading end just inside the intake while keeping
-                -- the rest of the log outside, aligned with the mill axis.
-                local targetPosition = intakeFrame.Position + outward * math.max(0, logHalfLength - 0.12)
-                local targetSectionFrame = CFrame.fromMatrix(targetPosition, logRight, inward, up)
-                local pivot = logModel:GetPivot()
-                local targetPivot = targetSectionFrame * referenceSection.CFrame:ToObjectSpace(pivot)
-
-                selectionToast("info", "Stage 4 · Feeding log " .. index .. " of " .. #suitable .. "...")
-                if requestOwner then requestOwner:FireServer(sections[1]) end
-
-                -- Match Evian Hub's already-working Get Tree movement method:
-                -- repeatedly assert ownership/drag state while pivoting the
-                -- whole log model. The character is never repositioned.
-                for moveAttempt = 1, 20 do
-                    if not stage4Alive(job) then break end
-                    if not logModel.Parent or not logModel:IsDescendantOf(logsFolder) then break end
-                    if requestOwner then requestOwner:FireServer(sections[1]) end
-                    drag:FireServer(logModel)
-                    logModel:PivotTo(targetPivot)
-                    task.wait(0.05)
-                end
-                if not stage4Alive(job) then break end
-
-                -- LT2 consumes the raw log model when the sawmill accepts it.
-                -- Do not require a second model to appear in LogModels: output
-                -- planks may be replicated in a different container.
-                local deadline = os.clock() + 20
-                local confirmed = false
-                while os.clock() < deadline and stage4Alive(job) do
-                    if not model.Parent or not model:IsDescendantOf(playerModels) then
-                        error("Selected sawmill disappeared while processing.")
-                    end
-                    if not logModel:IsDescendantOf(logsFolder) then
-                        confirmed = true
-                        break
-                    end
-                    task.wait(0.2)
-                end
-                if not stage4Alive(job) then break end
-                if not confirmed then
-                    failed += 1
-                    error("Processing of log " .. index .. " could not be confirmed. Feeding has stopped to protect the remaining logs.")
-                end
-                processed += 1
-                selectionToast("ok", "Stage 4 · Log " .. index .. " processed (" .. processed .. "/" .. #suitable .. ").")
-                task.wait(0.35)
-            end
-        end)
-
-        feedingJob = nil
-        if not ok then
-            selectionToast("warn", "Stage 4 stopped: " .. tostring(problem)
-                .. "\nProcessed: " .. processed .. " · Failed: " .. failed .. " · Skipped: " .. skipped)
-        elseif job.cancelled then
-            selectionToast("warn", "Stage 4 cancelled. Processed: " .. processed
-                .. " · Failed: " .. failed .. " · Skipped: " .. skipped)
-        else
-            selectionToast(processed == #suitable and skipped == 0 and "ok" or "warn",
-                "Stage 4 finished. Suitable: " .. #suitable .. " · Processed: " .. processed
-                .. " · Failed: " .. failed .. " · Skipped: " .. skipped)
-        end
-    end
-
     -- Stage 3 is inspection-only. Read the live dimensions from the placed
     -- sawmill, then compare each prepared log against that mill's data limits.
     local function runStage3(selection, logs)
@@ -4659,7 +4452,6 @@ AutoSawmillStage2 = (function()
                     .. " wood section(s) verified. Starting Stage 3 inspection...")
                 task.wait(2.5)
                 runStage3(selection, preparedLogs)
-                task.spawn(runStage4, selection)
             else
                 selectionToast("warn", "Stage 2 stopped: " .. tostring(message or "The resulting logs could not be verified."))
             end
@@ -4670,16 +4462,12 @@ AutoSawmillStage2 = (function()
         end
     end
     local function stop()
-        if feedingJob then
-            feedingJob.cancelled = true
-            selectionToast("warn", "Stage 4 cancellation requested. Stopping at the next safe check...")
-        end
         if active and DismemberTree.isActive() then
             DismemberTree.stop()
             selectionToast("warn", "Stage 2 stopping safely...")
         end
     end
-    return {start = start, stop = stop, isActive = function() return active or feedingJob ~= nil end,
+    return {start = start, stop = stop, isActive = function() return active end,
         getPreparedLogs = function() return preparedLogs end}
 end)()
 
