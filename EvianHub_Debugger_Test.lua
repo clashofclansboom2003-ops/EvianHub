@@ -2256,19 +2256,20 @@ local function buildSettings()
 	local function showSub(name)
 		activeSub = name
 		for n, s in pairs(subs) do s.Visible = n == name end
-		for n, b in pairs(subBtns) do
+		for n, entry in pairs(subBtns) do
 			local a = n == name
-			b.BackgroundTransparency = a and 0 or 1
-			b.BackgroundColor3 = col("raised")
-			b.TextColor3 = a and col("text") or col("sub")
+			entry.button.BackgroundTransparency = a and 0 or 1
+			entry.button.BackgroundColor3 = col("raised")
+			entry.label.TextColor3 = a and col("text") or col("sub")
 		end
 	end
 	Hub.settingsShow = function(n) showSub(n) end
 	for _, s in ipairs(settingsSubs) do
-		local b = make("TextButton", { Text = s[1], TextXAlignment = Enum.TextXAlignment.Left, Size = N(1, 0, 0, 40), BackgroundColor3 = "@raised", Font = F.bold, Parent = nav })
-		corner(b, 8) pad(b, 36, 0, 8, 0)
+		local b = make("TextButton", { Text = "", Size = N(1, 0, 0, 40), BackgroundColor3 = "@raised", Parent = nav })
+		corner(b, 8)
 		drawIcon(b, s[2], "sub", 15, O(12, 12))
-		subBtns[s[1]] = b
+		local nameLabel = lbl(b, s[1], O(36, 0), N(1, -44, 1, 0), { Font = F.bold, TextColor3 = "@sub" })
+		subBtns[s[1]] = { button = b, label = nameLabel }
 		local f = make("ScrollingFrame", { Position = O(274, 0), Size = O(542, 414), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, Visible = false, Parent = pg })
 		vlist(f, 12) pad(f, 0, 0, 4, 12)
 		subs[s[1]] = f
