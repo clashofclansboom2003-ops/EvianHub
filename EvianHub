@@ -1010,7 +1010,7 @@ local function buildWood()
 	addButton(wl, { id = "wood_view_lonecave", label = "View LoneCave", icon = Icons.eye, pos = N(0.5, 4, 1, -38), size = N(0.5, -4, 0, 38) })
 	local _, mc = card(pg, O(344, 0), O(472, 202), "Milling & Cutting Controls", "TOOLS")
 	local hw = N(0.5, -4, 0, 40)
-	addToggle(mc, { id = "wood_auto_sawmill", label = "Auto sawmill", default = true, pos = O(0, 0), size = hw })
+	addToggle(mc, { id = "wood_auto_sawmill", label = "Auto sawmill", default = false, pos = O(0, 0), size = hw })
 	addToggle(mc, { id = "wood_click_sell", label = "Click sell", default = false, pos = N(0.5, 4, 0, 0), size = hw })
 	addToggle(mc, { id = "wood_plank_lasso", label = "Plank lasso", default = false, pos = O(0, 48), size = hw })
 	addToggleButton(mc, { id = "wood_cutter_1x1", label = "1x1 cutter", icon = "✂", pos = N(0.5, 4, 0, 48), size = hw })
@@ -3918,6 +3918,206 @@ Hub:On("wood_dismember_tree", function()
 end)
 screenGui.Destroying:Connect(DismemberTree.cleanup)
 
+
+---------------------------------------------------------------------
+-- AUTO SAWMILL: STAGE 1 - select and validate tree + placed sawmill
+-- This stage is deliberately selection/inspection only. It does not cut,
+-- drag, move, or feed any wood.
+---------------------------------------------------------------------
+local AutoSawmillStage1 = (function()
+    local job, inputConn, touchConn
+    local function notice(message, kind)
+        toast(kind or "info", "Auto Sawmill · " .. tostring(message))
+    end
+    local function disconnectSelection()
+        if inputConn then inputConn:Disconnect(); inputConn = nil end
+        if touchConn then touchConn:Disconnect(); touchConn = nil end
+    end
+    local function finish(current, message, kind, silent)
+        if job ~= current then return end
+        disconnectSelection()
+        job = nil
+        if not silent then notice(message, kind) end
+    end
+    local function alive(current)
+        return job == current and not current.cancelled
+            and current.character == LocalPlayer.Character
+            and current.humanoid and current.humanoid.Parent == current.character
+            and current.humanoid.Health > 0
+            and current.root and current.root.Parent == current.character
+    end
+    local function findOwnedTree(target)
+        local logs = workspace:FindFirstChild("LogModels")
+        if not logs then return nil, "Felled trees are not loaded yet." end
+        local model = target
+        while model and model.Parent ~= logs do model = model.Parent end
+        if not model or not model:IsA("Model") then
+            return nil, "Tap a felled tree that you own."
+        end
+        local owner = model:FindFirstChild("Owner")
+        if not owner or not owner:IsA("ObjectValue") or owner.Value ~= LocalPlayer then
+            return nil, "That felled tree does not belong to you."
+        end
+        local treeClass = model:FindFirstChild("TreeClass")
+        if not treeClass or not treeClass:IsA("StringValue") then
+            return nil, "The selected tree data is not loaded yet."
+        end
+        local sections = {}
+        for _, child in ipairs(model:GetChildren()) do
+            if child:IsA("BasePart") and child.Name == "WoodSection" then
+                table.insert(sections, child)
+            end
+        end
+        if #sections == 0 then return nil, "No wood sections were found in that tree." end
+        return {
+            model = model,
+            class = treeClass.Value,
+            sectionCount = #sections,
+            name = model.Name,
+        }
+    end
+    local function findSawmill(target)
+        local playerModels = workspace:FindFirstChild("PlayerModels")
+        if not playerModels then return nil, "Placed objects are not loaded yet." end
+        local ancestor = target
+        while ancestor and ancestor ~= playerModels do
+            if ancestor:IsA("Model") and ancestor:IsDescendantOf(playerModels) then
+                local itemName = ancestor:FindFirstChild("ItemName")
+                local intake = ancestor:FindFirstChild("Particles")
+                if itemName and itemName:IsA("StringValue")
+                    and itemName.Value:match("^Sawmill")
+                    and intake and intake:IsA("BasePart") then
+                    local owner = ancestor:FindFirstChild("Owner")
+                    if owner and owner:IsA("ObjectValue") and owner.Value ~= LocalPlayer then
+                        return nil, "That sawmill belongs to another player."
+                    end
+                    return {
+                        model = ancestor,
+                        itemName = itemName.Value,
+                        intake = intake,
+                        position = intake.Position,
+                        lookVector = intake.CFrame.LookVector,
+                        upVector = intake.CFrame.UpVector,
+                        rightVector = intake.CFrame.RightVector,
+                    }
+                end
+            end
+            ancestor = ancestor.Parent
+        end
+        return nil, "Tap a placed sawmill (not a carried item)."
+    end
+    local function selectAt(current, position, viewport)
+        if not alive(current) then
+            finish(current, "Character changed; selection cancelled.", "warn")
+            return
+        end
+        local camera = workspace.CurrentCamera
+        if not camera then notice("Camera is not ready.", "warn"); return end
+        local ray = viewport and camera:ViewportPointToRay(position.X, position.Y)
+            or camera:ScreenPointToRay(position.X, position.Y)
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {current.character}
+        params.IgnoreWater = true
+        local hit = workspace:Raycast(ray.Origin, ray.Direction * 5000, params)
+        if not hit then notice("Nothing was selected. Tap the highlighted object.", "warn"); return end
+
+        if current.step == "tree" then
+            local tree, problem = findOwnedTree(hit.Instance)
+            if not tree then notice(problem, "warn"); return end
+            current.tree = tree
+            current.step = "sawmill"
+            notice("Tree selected: " .. tree.class .. ". Now tap your placed sawmill.")
+            return
+        end
+
+        local mill, problem = findSawmill(hit.Instance)
+        if not mill then notice(problem, "warn"); return end
+        current.sawmill = mill
+        disconnectSelection()
+        local tree = current.tree
+        local message = "Tree: " .. tree.class .. " (" .. tree.sectionCount .. " wood section(s))"
+            .. "\\nSawmill: " .. mill.itemName
+            .. "\\nIntake position: " .. tostring(mill.position)
+            .. "\\nIntake orientation: captured from the selected sawmill."
+            .. "\\n\\nStage 1 only checks these selections. No wood will be moved or cut."
+        showDialog({
+            title = "Auto Sawmill · Selection verified",
+            body = message,
+            confirmLabel = "Keep selection",
+            onConfirm = function()
+                if job ~= current then return end
+                current.verified = true
+                finish(current, "Stage 1 complete. Tree and sawmill selections are saved for this session. No wood was moved.", "ok")
+            end,
+        })
+        notice("Both objects identified. Review the confirmation window.")
+    end
+    local function stop()
+        if not job then return end
+        local current = job
+        current.cancelled = true
+        finish(current, "Cancelled. Nothing was moved or cut.", "warn")
+    end
+    local function start()
+        if job then stop(); return end
+        if GetTree.isActive() or DismemberTree.isActive() then
+            notice("Stop Get Tree or Dismember Tree before starting.", "warn")
+            if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
+            return
+        end
+        if Hub.State.floating_fly == true then
+            notice("Turn Fly off before starting.", "warn")
+            if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
+            return
+        end
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or not root or humanoid.Health <= 0 then
+            notice("Your character is not ready.", "warn")
+            if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
+            return
+        end
+        local current = {character = character, humanoid = humanoid, root = root, step = "tree"}
+        job = current
+        notice("Step 1 of 2: tap a felled tree that belongs to you.")
+        inputConn = UserInputService.InputBegan:Connect(function(input, processed)
+            if processed then return end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                selectAt(current, input.Position, false)
+            elseif input.KeyCode == Enum.KeyCode.Escape then
+                stop()
+            end
+        end)
+        touchConn = UserInputService.TouchTapInWorld:Connect(function(position, processed)
+            if not processed then selectAt(current, position, true) end
+        end)
+        task.delay(60, function()
+            if job == current then
+                finish(current, "Selection timed out. Toggle Auto Sawmill off and on to try again.", "warn")
+                if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
+            end
+        end)
+    end
+    local respawnConn = LocalPlayer.CharacterAdded:Connect(function()
+        if job then finish(job, "Character changed; selection cancelled.", "warn") end
+    end)
+    local function cleanup()
+        respawnConn:Disconnect()
+        if job then finish(job, "Stopped.", "warn", true) end
+    end
+    return {start = start, stop = stop, cleanup = cleanup, isActive = function() return job ~= nil end}
+end)()
+
+Hub:On("wood_auto_sawmill", function(enabled)
+    if enabled then
+        AutoSawmillStage1.start()
+    else
+        AutoSawmillStage1.stop()
+    end
+end)
+screenGui.Destroying:Connect(AutoSawmillStage1.cleanup)
 
 
 ---------------------------------------------------------------------
