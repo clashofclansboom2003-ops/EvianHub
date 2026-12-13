@@ -85,6 +85,10 @@ local ACCENTS = { Color3.fromHex("#B6BDC8"), Color3.fromHex("#8FB8E8"), Color3.f
 
 local Theme = { current = "Titanium Silver", accent = nil, bindings = {}, refreshers = {} }
 
+-- Resources created while a floating panel is being built belong to that panel.
+-- They are released when the panel closes to prevent repeated-open leaks.
+local activePanelOwner, activePanelListenerScope
+
 local function col(key)
 	local t = Themes[Theme.current]
 	if Theme.accent and (key == "primary" or key == "accent") then
@@ -94,11 +98,11 @@ local function col(key)
 	return Color3.fromHex(t[key])
 end
 local function bindTheme(inst, prop, key)
-	table.insert(Theme.bindings, { inst, prop, key })
+	table.insert(Theme.bindings, { inst, prop, key, activePanelOwner })
 	inst[prop] = col(key)
 end
 local function onTheme(fn)
-	table.insert(Theme.refreshers, fn)
+	table.insert(Theme.refreshers, { fn = fn, owner = activePanelOwner })
 	fn()
 end
 local function applyTheme(name, accent)
@@ -112,7 +116,14 @@ local function applyTheme(name, accent)
 		end
 	end
 	Theme.bindings = alive
-	for _, fn in ipairs(Theme.refreshers) do pcall(fn) end
+	local liveRefreshers = {}
+	for _, entry in ipairs(Theme.refreshers) do
+		if not entry.owner or entry.owner.Parent ~= nil then
+			pcall(entry.fn)
+			table.insert(liveRefreshers, entry)
+		end
+	end
+	Theme.refreshers = liveRefreshers
 end
 
 ---------------------------------------------------------------------
@@ -136,11 +147,15 @@ local Hub = {
 function Hub:On(id, fn)
 	self.Listeners[id] = self.Listeners[id] or {}
 	table.insert(self.Listeners[id], fn)
-	return function()
+	local function disconnect()
 		for i, f in ipairs(self.Listeners[id]) do
 			if f == fn then table.remove(self.Listeners[id], i) break end
 		end
 	end
+	if activePanelListenerScope then
+		table.insert(activePanelListenerScope, disconnect)
+	end
+	return disconnect
 end
 function Hub:OnAny(fn) table.insert(self.AnyListeners, fn) end
 function Hub:Emit(id, ...)
@@ -239,7 +254,14 @@ local function clearChildren(f)
 end
 local function tween(inst, props, dur)
 	if not Hub.Settings.animations then
-		for k, v in pairs(props) do if k == "TextSize" and (class == "TextLabel" or class == "TextButton" or class == "TextBox") and type(v) == "number" then inst.TextSize = v + 1 else inst[k] = v end end
+		for k, v in pairs(props) do
+			if k == "TextSize" and type(v) == "number"
+				and (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then
+				inst.TextSize = v + 1
+			else
+				inst[k] = v
+			end
+		end
 		return
 	end
 	local t = TweenService:Create(inst, TweenInfo.new((dur or 0.15) / Hub.Settings.animSpeed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
@@ -257,14 +279,14 @@ end
 function Drag.start(input, onMove, onEnd)
 	Drag.input, Drag.onMove, Drag.onEnd, Drag.t = input, onMove, onEnd, os.clock()
 end
-UserInputService.InputChanged:Connect(function(input)
+local dragInputChangedConnection = UserInputService.InputChanged:Connect(function(input)
 	local d = Drag.input
 	if d and (input == d or (d.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
 		Hub.lastMove = os.clock()
 		Drag.onMove(input.Position)
 	end
 end)
-UserInputService.InputEnded:Connect(function(input)
+local dragInputEndedConnection = UserInputService.InputEnded:Connect(function(input)
 	local d = Drag.input
 	if d and (input == d or (input.UserInputType == Enum.UserInputType.MouseButton1 and d.UserInputType == Enum.UserInputType.MouseButton1)) then
 		local e = Drag.onEnd
@@ -316,6 +338,11 @@ end
 ---------------------------------------------------------------------
 local screenGui = make("ScreenGui", { Name = "EvianHub", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, Parent = guiParent })
 local selectionScreenGui = make("ScreenGui", { Name = "EvianHubSelectionNotify", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1000, Parent = guiParent })
+screenGui.Destroying:Connect(function()
+	if dragInputChangedConnection then dragInputChangedConnection:Disconnect(); dragInputChangedConnection = nil end
+	if dragInputEndedConnection then dragInputEndedConnection:Disconnect(); dragInputEndedConnection = nil end
+	Drag.input, Drag.onMove, Drag.onEnd, Drag.t = nil, nil, nil, nil
+end)
 local windowFrame = make("Frame", { Name = "Window", Size = O(REF_W, REF_H), AnchorPoint = V2(0.5, 0.5), Position = O(400, 300), BackgroundColor3 = "@bg", ClipsDescendants = true, Parent = screenGui })
 corner(windowFrame, 10)
 stroke(windowFrame, "border")
@@ -522,8 +549,28 @@ local function openPanel(key, title, w, h, build)
 	local body = make("ScrollingFrame", { Position = O(0, 41), Size = N(1, 0, 1, -41), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3, Parent = p })
 	pad(body, 14) vlist(body, 10)
 	inPanel = true
+	local previousPanelOwner, previousPanelScope = activePanelOwner, activePanelListenerScope
+	local panelListeners = {}
+	activePanelOwner, activePanelListenerScope = p, panelListeners
 	local ok, err = pcall(build, body, p)
+	activePanelOwner, activePanelListenerScope = previousPanelOwner, previousPanelScope
 	inPanel = false
+	p.Destroying:Connect(function()
+		for _, disconnect in ipairs(panelListeners) do pcall(disconnect) end
+		table.clear(panelListeners)
+
+		local liveBindings = {}
+		for _, binding in ipairs(Theme.bindings) do
+			if binding[4] ~= p then table.insert(liveBindings, binding) end
+		end
+		Theme.bindings = liveBindings
+
+		local liveRefreshers = {}
+		for _, entry in ipairs(Theme.refreshers) do
+			if entry.owner ~= p then table.insert(liveRefreshers, entry) end
+		end
+		Theme.refreshers = liveRefreshers
+	end)
 	if not ok then warn("[EvianHub] panel build error: " .. tostring(err)) end
 	return p
 end
@@ -2646,7 +2693,12 @@ end)
 headerButton(Icons.minimise, "minimise", function() setWindowVisible(false) end)
 headerButton(Icons.close, "close", function()
 	showDialog({ title = "Close Evian Hub?", body = "The interface and both floating controls will be removed until you run the script again.", confirmLabel = "Close", danger = true,
-		onConfirm = function() Hub:Emit("window_closed") screenGui:Destroy() floatGui:Destroy() end })
+		onConfirm = function()
+			Hub:Emit("window_closed")
+			screenGui:Destroy()
+			floatGui:Destroy()
+			selectionScreenGui:Destroy()
+		end })
 end)
 actBtn.Size = O(32, 32)
 
@@ -3630,14 +3682,16 @@ local function startVisuals(hub)
 			if enabled then startNoFog() else stopNoFog() end
 		elseif key == "Shadows" then
 			-- This control is a shadow-removal switch: ON removes shadows; OFF restores them.
-			local desired = not enabled
-			if not shadowsOverride then
-				shadowsOverride = overrideProperty(Lighting, "GlobalShadows", desired)
-			else
-				shadowsOverride.desired = desired
-				if Lighting.GlobalShadows ~= desired then
-					Lighting.GlobalShadows = desired
+			if enabled then
+				if not shadowsOverride then
+					shadowsOverride = overrideProperty(Lighting, "GlobalShadows", false)
+				else
+					shadowsOverride.desired = false
+					if Lighting.GlobalShadows then Lighting.GlobalShadows = false end
 				end
+			else
+				restoreProperty(shadowsOverride)
+				shadowsOverride = nil
 			end
 		elseif key == "Bridge" or key == "RemoveBoulders" or key == "WalkOnWater" or key == "RemoveWater" then
 			refreshWorld()
@@ -5419,7 +5473,11 @@ Hub.Activity = { { time = "23:01", text = "Wood · Get tree (Phantom × 1)", kin
 Hub.Gui, Hub.Window = screenGui, windowFrame
 function Hub:Show() setWindowVisible(true) end
 function Hub:Hide() setWindowVisible(false) end
-function Hub:Destroy() screenGui:Destroy() floatGui:Destroy() end
+function Hub:Destroy()
+	screenGui:Destroy()
+	floatGui:Destroy()
+	selectionScreenGui:Destroy()
+end
 
 pcall(function() getgenv().EvianHub = Hub end)
 return Hub
