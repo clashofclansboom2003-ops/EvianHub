@@ -146,11 +146,17 @@ local Hub = {
 }
 
 function Hub:On(id, fn)
+	assert(type(id) == "string" and id ~= "", "listener needs a control id")
+	assert(type(fn) == "function", "listener callback must be a function")
 	self.Listeners[id] = self.Listeners[id] or {}
-	table.insert(self.Listeners[id], fn)
+	local listeners = self.Listeners[id]
+	table.insert(listeners, fn)
+	local connected = true
 	local function disconnect()
-		for i, f in ipairs(self.Listeners[id]) do
-			if f == fn then table.remove(self.Listeners[id], i) break end
+		if not connected then return end
+		connected = false
+		for i, registered in ipairs(listeners) do
+			if registered == fn then table.remove(listeners, i) break end
 		end
 	end
 	if activePanelListenerScope then
@@ -158,15 +164,32 @@ function Hub:On(id, fn)
 	end
 	return disconnect
 end
-function Hub:OnAny(fn) table.insert(self.AnyListeners, fn) end
+function Hub:OnAny(fn)
+	assert(type(fn) == "function", "global listener callback must be a function")
+	table.insert(self.AnyListeners, fn)
+	local connected = true
+	return function()
+		if not connected then return end
+		connected = false
+		for i, registered in ipairs(self.AnyListeners) do
+			if registered == fn then table.remove(self.AnyListeners, i) break end
+		end
+	end
+end
 function Hub:Emit(id, ...)
 	local n = 0
-	for _, fn in ipairs(self.Listeners[id] or {}) do
+	-- Use snapshots so listeners can safely add/remove callbacks while an event is running.
+	local listeners = table.clone(self.Listeners[id] or {})
+	local anyListeners = table.clone(self.AnyListeners)
+	for _, fn in ipairs(listeners) do
 		n = n + 1
 		local ok, err = pcall(fn, ...)
 		if not ok then warn("[EvianHub] callback error (" .. id .. "): " .. tostring(err)) end
 	end
-	for _, fn in ipairs(self.AnyListeners) do pcall(fn, id, ...) end
+	for _, fn in ipairs(anyListeners) do
+		local ok, err = pcall(fn, id, ...)
+		if not ok then warn("[EvianHub] global callback error (" .. id .. "): " .. tostring(err)) end
+	end
 	return n
 end
 function Hub:Log(text, kind)
@@ -2154,7 +2177,11 @@ local function buildUtilities()
 	Hub.Log = function(self, text, kind)
 		originalHubLog(self, text, kind)
 		if console and not console._destroyed then
-			local level = kind == "warn" and "WARNING" or (kind == "error" and "ERROR" or "SUCCESS")
+			local levels = {
+				error = "ERROR", warn = "WARNING", warning = "WARNING",
+				ok = "SUCCESS", success = "SUCCESS", info = "INFO", debug = "DEBUG",
+			}
+			local level = levels[string.lower(tostring(kind or "ok"))] or "INFO"
 			console:AddLog(level, "Evian Hub", tostring(text))
 		end
 	end
@@ -2164,11 +2191,13 @@ local function buildUtilities()
 	local logConnection = logService.MessageOut:Connect(function(message, messageType)
 		if not console or console._destroyed then return end
 		local relevant = string.find(message, "[EvianHub]", 1, true) or string.find(message, "Evian Hub", 1, true)
+		-- Keep the console focused on Evian Hub rather than unrelated game/executor errors.
+		if not relevant then return end
 		if messageType == Enum.MessageType.MessageError then
 			console:Error("Runtime", message, { fullMessage = message, category = "Runtime" })
-		elseif relevant and messageType == Enum.MessageType.MessageWarning then
+		elseif messageType == Enum.MessageType.MessageWarning then
 			console:Warn("Runtime", message, { category = "Runtime" })
-		elseif relevant then
+		else
 			console:Info("Runtime", message)
 		end
 	end)
@@ -5627,9 +5656,14 @@ Hub.Gui, Hub.Window = screenGui, windowFrame
 function Hub:Show() setWindowVisible(true) end
 function Hub:Hide() setWindowVisible(false) end
 function Hub:Destroy()
-	screenGui:Destroy()
-	floatGui:Destroy()
-	selectionScreenGui:Destroy()
+	if self._destroyed then return end
+	self._destroyed = true
+	if screenGui and screenGui.Parent then screenGui:Destroy() end
+	if floatGui and floatGui.Parent then floatGui:Destroy() end
+	if selectionScreenGui and selectionScreenGui.Parent then selectionScreenGui:Destroy() end
+	pcall(function()
+		if getgenv().EvianHub == self then getgenv().EvianHub = nil end
+	end)
 end
 
 pcall(function() getgenv().EvianHub = Hub end)
