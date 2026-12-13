@@ -4503,14 +4503,33 @@ local DismemberTree = (function()
         if button and button.Parent then button.Text = on and "Stop Dismember" or "Dismember tree" end
     end
     local Notifications = {}
-    function Notifications.show(title, message, duration)
-        selectionToast("info", tostring(title) .. " · " .. tostring(message), nil, { duration = duration or 4 })
-        return true
+    local function notify(message)
+        local now = os.clock()
+        if message == lastNotice and now - lastNoticeAt < 1.5 then
+            return
+        end
+        lastNotice = message
+        lastNoticeAt = now
+
+        local lower = string.lower(message)
+        local kind = "info"
+        if lower:find("failed", 1, true) or lower:find("error", 1, true) or lower:find("no axe", 1, true) then
+            kind = "error"
+        elseif lower:find("busy", 1, true) or lower:find("cancelled", 1, true) or lower:find("stop", 1, true) then
+            kind = "warn"
+        elseif lower:find("done", 1, true) or lower:find("finished", 1, true) or lower:find("complete", 1, true) then
+            kind = "ok"
+        end
+
+        toast(kind, message)
     end
+
+    function Notifications.show(title, message, duration)
+        notify(message)
+    end
+
     function Notifications.update(_, message, duration)
-        if message == lastNotice or os.clock() - lastNoticeAt < 1.5 then return end
-        lastNotice, lastNoticeAt = message, os.clock()
-        selectionToast("info", "Dismember Tree · " .. tostring(message), nil, { duration = duration or 4 })
+        notify(message)
     end
     function Notifications.clear() clearSelectionNotice() end
     local function disconnectSelection()
