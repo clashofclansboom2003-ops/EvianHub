@@ -496,10 +496,13 @@ local function selectionToast(kind, text, actions, options)
             if activeSelectionCard == card then clearSelectionNotice() end
         end)
     elseif not actions then
-        -- Every ordinary notice expires after four seconds. A newer notice
-        -- replaces this one, and this timer cannot remove the newer card.
-        task.delay(4, function()
-            if activeSelectionCard == card then clearSelectionNotice() end
+        -- Selection notices use the same short lifetime as ordinary toasts.
+        -- Each card owns its timer, so an older timer cannot remove a newer notice.
+        local duration = tonumber(options.duration) or 4
+        task.delay(math.max(0, duration), function()
+            if activeSelectionCard == card and card.Parent then
+                clearSelectionNotice()
+            end
         end)
     end
     if actions then
@@ -4419,14 +4422,14 @@ local DismemberTree = (function()
         if button and button.Parent then button.Text = on and "Stop Dismember" or "Dismember tree" end
     end
     local Notifications = {}
-    function Notifications.show(title, message)
-        selectionToast("info", tostring(title) .. " · " .. tostring(message))
+    function Notifications.show(title, message, duration)
+        selectionToast("info", tostring(title) .. " · " .. tostring(message), nil, { duration = duration or 4 })
         return true
     end
-    function Notifications.update(_, message)
+    function Notifications.update(_, message, duration)
         if message == lastNotice or os.clock() - lastNoticeAt < 1.5 then return end
         lastNotice, lastNoticeAt = message, os.clock()
-        selectionToast("info", "Dismember Tree · " .. tostring(message))
+        selectionToast("info", "Dismember Tree · " .. tostring(message), nil, { duration = duration or 4 })
     end
     function Notifications.clear() clearSelectionNotice() end
     local function disconnectSelection()
@@ -4469,7 +4472,7 @@ local DismemberTree = (function()
         end
         if not destroyed then
             Notifications.clear("DismemberTree")
-            Notifications.show("Dismember Tree", message, 6, "DismemberTree")
+            Notifications.show("Dismember Tree", message, 4, "DismemberTree")
         end
     end
     local function alive(current)
