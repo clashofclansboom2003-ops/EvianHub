@@ -1,0 +1,24 @@
+-- Object: Players.Rvlxzzzzz23.PlayerScripts.PlayerModule
+-- Class: ModuleScript
+-- Decompiled by executor if supported.
+
+local v_u_1 = {}
+v_u_1.__index = v_u_1
+function v_u_1.new() -- name: new
+	-- upvalues: (copy) v_u_1
+	local v2 = v_u_1
+	local v3 = setmetatable({}, v2)
+	v3.cameras = require(script:WaitForChild("CameraModule"))
+	v3.controls = require(script:WaitForChild("ControlModule"))
+	return v3
+end
+function v_u_1.GetCameras(p4) -- name: GetCameras
+	return p4.cameras
+end
+function v_u_1.GetControls(p5) -- name: GetControls
+	return p5.controls
+end
+function v_u_1.GetClickToMoveController(p6) -- name: GetClickToMoveController
+	return p6.controls:GetClickToMoveController()
+end
+return v_u_1.new()
