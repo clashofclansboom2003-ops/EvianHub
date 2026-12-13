@@ -52,7 +52,7 @@ local REF_W, REF_H = 840, 518
 local Layout = { headerH = 44, navY = 48, navH = 34, contentX = 12, contentY = 92, contentW = 816, contentH = 414, gap = 12 }
 
 local PAGE_NAMES = { "Home", "Player", "Visuals", "Wood", "Building", "Vehicles", "Automation", "Utilities", "Settings" }
--- Central icon table (text glyphs). Swap for image assets here without touching pages.
+-- Central icon table (semantic names). The icons are drawn from Roblox GUI shapes, not font symbols.
 local Icons = {
 	Home = "home", Player = "player", Visuals = "eye", Wood = "tree", Building = "building", Vehicles = "car", Automation = "bolt", Utilities = "tools", Settings = "settings",
 	logo = "logo", search = "search", activity = "activity", menu = "menu", minimise = "minimise", close = "close", chevron = "chevron", down = "down", star = "star", starOff = "starOff",
@@ -1119,10 +1119,13 @@ hlist(headerRight, 8, Enum.HorizontalAlignment.Right)
 local statusPill = make("Frame", { Size = O(118, 32), BackgroundColor3 = "@inset", Parent = headerRight })
 corner(statusPill, 8) stroke(statusPill, "border")
 local statusDot = drawIcon(statusPill, "dot", "ok", 7, O(13, 12))
+local statusDotColour = "ok"
+onTheme(function() setDrawIconColor(statusDot, col(statusDotColour)) end)
 local statusText = lbl(statusPill, "Delta · 38ms", O(26, 0), N(1, -30, 1, 0), { Font = F.mono, TextSize = 12 })
 function Hub:SetStatus(env, ping, ok)
 	statusText.Text = env .. (ping and (" · " .. ping .. "ms") or "")
-	setDrawIconColor(statusDot, col(ok == false and "danger" or "ok"))
+	statusDotColour = ok == false and "danger" or "ok"
+	setDrawIconColor(statusDot, col(statusDotColour))
 end
 local function headerButton(iconKind, name, onTap)
 	local b = make("TextButton", { Name = name, Text = "", Size = O(32, 32), BackgroundColor3 = "@inset", Parent = headerRight })
