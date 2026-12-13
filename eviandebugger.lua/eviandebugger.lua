@@ -1818,37 +1818,80 @@ local Players = game:GetService("Players")
 if env.EvianDebugger and env.EvianDebugger.destroy then pcall(function() env.EvianDebugger:destroy() end) end
 if env.EvianDebuggerConn then pcall(function() env.EvianDebuggerConn:Disconnect() end) end
 
-local COLORS = {
-  DEBUG = Color3.fromRGB(130,150,185), INFO = Color3.fromRGB(225,225,225),
-  ACTION = Color3.fromRGB(120,190,255), SUCCESS = Color3.fromRGB(110,220,130),
-  WARNING = Color3.fromRGB(255,200,60), ERROR = Color3.fromRGB(255,100,100),
-}
-local BG, PANEL, BTN, ON = Color3.fromRGB(20,22,28), Color3.fromRGB(32,35,44), Color3.fromRGB(52,56,70), Color3.fromRGB(55,120,85)
-local WHITE = Color3.new(1,1,1)
+local UIS = game:GetService("UserInputService")
 
-local function corner(o, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r or 6); c.Parent = o end
+-- ===== THEME =====
+local COLORS = {
+  DEBUG = Color3.fromRGB(139,152,180), INFO = Color3.fromRGB(226,229,236),
+  ACTION = Color3.fromRGB(104,178,255), SUCCESS = Color3.fromRGB(96,214,128),
+  WARNING = Color3.fromRGB(255,196,64), ERROR = Color3.fromRGB(255,98,102),
+}
+local HEX = {}
+for k, c in pairs(COLORS) do
+  HEX[k] = string.format("#%02x%02x%02x", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+local BG      = Color3.fromRGB(14,16,21)
+local TITLEBG = Color3.fromRGB(10,12,16)
+local SURF    = Color3.fromRGB(21,24,32)
+local RAISED  = Color3.fromRGB(34,38,50)
+local BORDER  = Color3.fromRGB(46,52,68)
+local DIVIDER = Color3.fromRGB(29,33,43)
+local ACCENT  = Color3.fromRGB(78,150,255)
+local TEXT    = Color3.fromRGB(232,235,242)
+local MUTED   = Color3.fromRGB(128,136,154)
+local WHITE   = Color3.new(1,1,1)
+local TINT = { ERROR = Color3.fromRGB(46,24,29), WARNING = Color3.fromRGB(42,37,21) }
+
+local function mix(a, b, t) return a:Lerp(b, t) end
+local function esc(s) return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+local function corner(o, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r or 6); c.Parent = o; return c end
+local function stroke(o, color, th, tr)
+  local s = Instance.new("UIStroke")
+  s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; s.Color = color; s.Thickness = th or 1; s.Transparency = tr or 0
+  s.Parent = o
+  return s
+end
 
 local UI = {}
 UI.__index = UI
-function UI.new() return setmetatable({ rows = {}, chips = {} }, UI) end
+function UI.new() return setmetatable({ rows = {}, chips = {}, seen = {}, conns = {} }, UI) end
 
-local function makeButton(parent, text, w)
+-- style: "ghost" (default), "primary", "danger"
+local function makeButton(parent, text, w, style)
   local b = Instance.new("TextButton")
-  b.Size = UDim2.new(0, w, 1, 0); b.BackgroundColor3 = BTN; b.TextColor3 = WHITE
-  b.Font = Enum.Font.GothamBold; b.TextSize = 12; b.Text = text; b.AutoButtonColor = true
-  corner(b, 5); b.Parent = parent
+  b.Size = UDim2.new(0, w, 1, 0); b.Font = Enum.Font.GothamMedium; b.TextSize = 12; b.Text = text
+  b.AutoButtonColor = true; b.BorderSizePixel = 0
+  if style == "primary" then
+    b.BackgroundColor3 = ACCENT; b.TextColor3 = WHITE
+  elseif style == "danger" then
+    b.BackgroundColor3 = RAISED; b.TextColor3 = COLORS.ERROR; stroke(b, BORDER, 1)
+  else
+    b.BackgroundColor3 = RAISED; b.TextColor3 = TEXT; stroke(b, BORDER, 1)
+  end
+  corner(b, 8); b.Parent = parent
   return b
 end
 
+local function spacer(parent, w)
+  local f = Instance.new("Frame"); f.Size = UDim2.new(0, w, 1, 0); f.BackgroundTransparency = 1; f.Parent = parent
+  return f
+end
+
+-- horizontally scrolling strip: nothing ever gets cut off on a narrow phone screen
 local function makeBar(parent, y, h)
-  local f = Instance.new("Frame")
-  f.Position = UDim2.new(0, 6, 0, y); f.Size = UDim2.new(1, -12, 0, h); f.BackgroundTransparency = 1
+  local f = Instance.new("ScrollingFrame")
+  f.Position = UDim2.new(0, 10, 0, y); f.Size = UDim2.new(1, -20, 0, h); f.BackgroundTransparency = 1
+  f.BorderSizePixel = 0; f.ScrollBarThickness = 0; f.ScrollingDirection = Enum.ScrollingDirection.X
+  f.AutomaticCanvasSize = Enum.AutomaticSize.X; f.CanvasSize = UDim2.new(0,0,0,0)
   local l = Instance.new("UIListLayout")
-  l.FillDirection = Enum.FillDirection.Horizontal; l.Padding = UDim.new(0, 4)
-  l.VerticalAlignment = Enum.VerticalAlignment.Center; l.Parent = f
+  l.FillDirection = Enum.FillDirection.Horizontal; l.Padding = UDim.new(0, 6)
+  l.VerticalAlignment = Enum.VerticalAlignment.Center; l.SortOrder = Enum.SortOrder.LayoutOrder; l.Parent = f
   f.Parent = parent
   return f
 end
+
+local NORMAL = { UDim2.new(0.74, 0, 0.70, 0), UDim2.new(0.01, 0, 0.15, 0) }
+local LARGE  = { UDim2.new(0.98, 0, 0.84, 0), UDim2.new(0.01, 0, 0.14, 0) }
 
 function UI:mount(controller)
   self.controller = controller
@@ -1872,81 +1915,147 @@ function UI:mount(controller)
   self.gui = gui
 
   local main = Instance.new("Frame")
-  main.Size = UDim2.new(0.72, 0, 0.82, 0); main.Position = UDim2.new(0.02, 0, 0.09, 0)
-  main.BackgroundColor3 = BG; main.BorderSizePixel = 0; corner(main, 8); main.Parent = gui
+  main.Size, main.Position = NORMAL[1], NORMAL[2]
+  main.BackgroundColor3 = BG; main.BackgroundTransparency = 0.03; main.BorderSizePixel = 0
+  main.ClipsDescendants = true; corner(main, 14); stroke(main, BORDER, 1.5); main.Parent = gui
   self.main = main
 
-  -- toolbar
-  local top = makeBar(main, 6, 30)
-  local search = Instance.new("TextBox")
-  search.Size = UDim2.new(0, 140, 1, 0); search.BackgroundColor3 = PANEL; search.TextColor3 = WHITE
-  search.PlaceholderText = "Search..."; search.PlaceholderColor3 = Color3.fromRGB(140,140,150)
-  search.Text = ""; search.ClearTextOnFocus = false; search.Font = Enum.Font.Gotham; search.TextSize = 13
-  corner(search, 5); search.Parent = top
-  self.search = search
-  self.pauseB = makeButton(top, "Pause", 70)
-  local clearB = makeButton(top, "Clear", 48)
-  local copyB = makeButton(top, "Copy All", 66)
-  local errB = makeButton(top, "Copy Err", 66)
-  self.autoB = makeButton(top, "Auto", 52)
-  local topB = makeButton(top, "Top", 40)
-  local hideB = makeButton(top, "Hide", 44)
+  -- ===== title bar =====
+  local title = Instance.new("Frame")
+  title.Size = UDim2.new(1, 0, 0, 36); title.BackgroundColor3 = TITLEBG; title.BorderSizePixel = 0; title.Parent = main
+  local tdiv = Instance.new("Frame")
+  tdiv.Size = UDim2.new(1, 0, 0, 1); tdiv.Position = UDim2.new(0, 0, 1, -1); tdiv.BackgroundColor3 = BORDER
+  tdiv.BorderSizePixel = 0; tdiv.Parent = title
+  local dot = Instance.new("Frame")
+  dot.Size = UDim2.new(0, 10, 0, 10); dot.Position = UDim2.new(0, 14, 0.5, -5); dot.BackgroundColor3 = COLORS.SUCCESS
+  dot.BorderSizePixel = 0; corner(dot, 5); dot.Parent = title
+  self.dot = dot
+  local tl = Instance.new("TextLabel")
+  tl.Size = UDim2.new(0, 120, 1, 0); tl.Position = UDim2.new(0, 32, 0, 0); tl.BackgroundTransparency = 1
+  tl.Text = "Evian Debugger"; tl.TextColor3 = TEXT; tl.Font = Enum.Font.GothamBold; tl.TextSize = 14
+  tl.TextXAlignment = Enum.TextXAlignment.Left; tl.Parent = title
+  local summary = Instance.new("TextLabel")
+  summary.Size = UDim2.new(0.5, -150, 1, 0); summary.Position = UDim2.new(0, 156, 0, 0); summary.BackgroundTransparency = 1
+  summary.Text = ""; summary.TextColor3 = MUTED; summary.Font = Enum.Font.Gotham; summary.TextSize = 12
+  summary.TextXAlignment = Enum.TextXAlignment.Left; summary.TextTruncate = Enum.TextTruncate.AtEnd; summary.Parent = title
+  self.summary = summary
+  local tb = Instance.new("Frame")
+  tb.Size = UDim2.new(0.5, -10, 1, -12); tb.Position = UDim2.new(0.5, 0, 0, 6); tb.BackgroundTransparency = 1; tb.Parent = title
+  local tbl = Instance.new("UIListLayout")
+  tbl.FillDirection = Enum.FillDirection.Horizontal; tbl.HorizontalAlignment = Enum.HorizontalAlignment.Right
+  tbl.Padding = UDim.new(0, 6); tbl.SortOrder = Enum.SortOrder.LayoutOrder; tbl.Parent = tb
+  local sizeB = makeButton(tb, "Bigger", 66)
+  local hideB = makeButton(tb, "Hide", 54)
+  self.sizeB = sizeB
 
-  -- level filter chips
-  local filt = makeBar(main, 40, 26)
-  for _, lv in ipairs(console.LEVELS or { "DEBUG","INFO","ACTION","SUCCESS","WARNING","ERROR" }) do
-    local b = makeButton(filt, lv, 80)
-    b.TextColor3 = COLORS[lv] or WHITE
+  local dragging, dragStart, startPos = false, nil, nil
+  title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+      dragging, dragStart, startPos = true, input.Position, main.Position
+      input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+  end)
+  self.conns[#self.conns + 1] = UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+      local d = input.Position - dragStart
+      main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+  end)
+
+  -- ===== toolbar =====
+  local top = makeBar(main, 44, 32)
+  local search = Instance.new("TextBox")
+  search.Size = UDim2.new(0, 190, 1, 0); search.BackgroundColor3 = SURF; search.TextColor3 = TEXT
+  search.PlaceholderText = "Search logs..."; search.PlaceholderColor3 = MUTED
+  search.Text = ""; search.ClearTextOnFocus = false; search.Font = Enum.Font.Gotham; search.TextSize = 13
+  search.TextXAlignment = Enum.TextXAlignment.Left; search.LayoutOrder = 1; corner(search, 16)
+  local sstroke = stroke(search, BORDER, 1)
+  local sp = Instance.new("UIPadding"); sp.PaddingLeft = UDim.new(0, 14); sp.PaddingRight = UDim.new(0, 10); sp.Parent = search
+  search.Parent = top
+  search.Focused:Connect(function() sstroke.Color = ACCENT end)
+  search.FocusLost:Connect(function() sstroke.Color = BORDER end)
+  self.search = search
+  local order = 1
+  local function add(b) order += 1; b.LayoutOrder = order; return b end
+  local function gap(w) order += 1; local s = spacer(top, w); s.LayoutOrder = order end
+  gap(4)
+  self.pauseB = add(makeButton(top, "Pause", 74, "primary"))
+  local clearB = add(makeButton(top, "Clear", 56, "danger"))
+  gap(8)
+  local copyB = add(makeButton(top, "Copy All", 76))
+  local errB = add(makeButton(top, "Copy Errors", 98))
+  gap(8)
+  self.autoB = add(makeButton(top, "Auto", 78))
+  local topB = add(makeButton(top, "Top", 46))
+  local endB = add(makeButton(top, "End", 46))
+
+  -- ===== level filter chips =====
+  local filt = makeBar(main, 84, 26)
+  for i, lv in ipairs({ "DEBUG", "INFO", "ACTION", "SUCCESS", "WARNING", "ERROR" }) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 104, 1, 0); b.Font = Enum.Font.GothamMedium; b.TextSize = 12; b.AutoButtonColor = false
+    b.BorderSizePixel = 0; b.LayoutOrder = i; b.Text = lv; corner(b, 13)
+    local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 18); pad.Parent = b
+    local d = Instance.new("Frame")
+    d.Size = UDim2.new(0, 8, 0, 8); d.Position = UDim2.new(0, -10, 0.5, -4); d.BorderSizePixel = 0
+    corner(d, 4); d.Parent = b
+    local st = stroke(b, BORDER, 1)
+    b.Parent = filt
     b.MouseButton1Click:Connect(function() controller:toggleLevel(lv) end)
-    self.chips[lv] = b
+    self.chips[lv] = { btn = b, dot = d, stroke = st }
   end
 
-  -- list
+  -- ===== log list =====
   local list = Instance.new("ScrollingFrame")
-  list.Position = UDim2.new(0, 6, 0, 70); list.Size = UDim2.new(1, -12, 1, -94)
-  list.BackgroundColor3 = PANEL; list.BorderSizePixel = 0; list.ScrollBarThickness = 8
+  list.Position = UDim2.new(0, 10, 0, 118); list.Size = UDim2.new(1, -20, 1, -150)
+  list.BackgroundColor3 = SURF; list.BorderSizePixel = 0; list.ScrollBarThickness = 5
+  list.ScrollBarImageColor3 = Color3.fromRGB(90,98,120)
   list.AutomaticCanvasSize = Enum.AutomaticSize.Y; list.CanvasSize = UDim2.new(0,0,0,0)
-  corner(list, 6); list.Parent = main
-  local layout = Instance.new("UIListLayout"); layout.Padding = UDim.new(0, 2)
+  list.ClipsDescendants = true; corner(list, 10); stroke(list, DIVIDER, 1); list.Parent = main
+  local layout = Instance.new("UIListLayout"); layout.Padding = UDim.new(0, 0)
   layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = list
   self.list = list
 
   local status = Instance.new("TextLabel")
-  status.Position = UDim2.new(0, 8, 1, -22); status.Size = UDim2.new(1, -16, 0, 18)
-  status.BackgroundTransparency = 1; status.TextColor3 = Color3.fromRGB(160,160,170)
-  status.Font = Enum.Font.Gotham; status.TextSize = 12; status.TextXAlignment = Enum.TextXAlignment.Left
-  status.Text = ""; status.Parent = main
+  status.Position = UDim2.new(0, 14, 1, -28); status.Size = UDim2.new(1, -28, 0, 22)
+  status.BackgroundTransparency = 1; status.TextColor3 = MUTED
+  status.Font = Enum.Font.Gotham; status.TextSize = 11; status.TextXAlignment = Enum.TextXAlignment.Left
+  status.TextTruncate = Enum.TextTruncate.AtEnd; status.Text = ""; status.Parent = main
   self.status = status
 
-  -- bubble (shown while the console is hidden)
+  -- ===== bubble (shown while hidden) =====
   local bubble = Instance.new("TextButton")
-  bubble.Size = UDim2.new(0, 64, 0, 34); bubble.Position = UDim2.new(0, 8, 0.5, -17)
-  bubble.BackgroundColor3 = BG; bubble.TextColor3 = COLORS.ERROR; bubble.Font = Enum.Font.GothamBold
-  bubble.TextSize = 13; bubble.Text = "DEBUG"; bubble.Visible = false; corner(bubble, 8); bubble.Parent = gui
+  bubble.Size = UDim2.new(0, 84, 0, 36); bubble.Position = UDim2.new(0, 10, 0.5, -18)
+  bubble.BackgroundColor3 = TITLEBG; bubble.TextColor3 = TEXT; bubble.Font = Enum.Font.GothamBold
+  bubble.TextSize = 12; bubble.Text = "Debug"; bubble.Visible = false; corner(bubble, 18); stroke(bubble, BORDER, 1.5)
+  local bp = Instance.new("UIPadding"); bp.PaddingLeft = UDim.new(0, 14); bp.Parent = bubble
+  local bd = Instance.new("Frame"); bd.Size = UDim2.new(0, 9, 0, 9); bd.Position = UDim2.new(0, -4, 0.5, -4)
+  bd.BackgroundColor3 = COLORS.SUCCESS; bd.BorderSizePixel = 0; corner(bd, 5); bd.Parent = bubble
+  bubble.Parent = gui
   self.bubble = bubble
 
-  -- text popup (manual copy fallback / export view)
+  -- ===== text popup (manual copy fallback / export view) =====
   local pop = Instance.new("Frame")
-  pop.Size = UDim2.new(0.6, 0, 0.7, 0); pop.Position = UDim2.new(0.2, 0, 0.15, 0)
-  pop.BackgroundColor3 = BG; pop.Visible = false; pop.ZIndex = 10; corner(pop, 8); pop.Parent = gui
+  pop.Size = UDim2.new(0.7, 0, 0.74, 0); pop.Position = UDim2.new(0.15, 0, 0.13, 0)
+  pop.BackgroundColor3 = BG; pop.Visible = false; pop.ZIndex = 10; corner(pop, 14); stroke(pop, BORDER, 1.5); pop.Parent = gui
   local popTitle = Instance.new("TextLabel")
-  popTitle.Size = UDim2.new(1, -12, 0, 22); popTitle.Position = UDim2.new(0, 6, 0, 4); popTitle.BackgroundTransparency = 1
-  popTitle.TextColor3 = WHITE; popTitle.Font = Enum.Font.GothamBold; popTitle.TextSize = 13
+  popTitle.Size = UDim2.new(1, -20, 0, 26); popTitle.Position = UDim2.new(0, 12, 0, 6); popTitle.BackgroundTransparency = 1
+  popTitle.TextColor3 = TEXT; popTitle.Font = Enum.Font.GothamBold; popTitle.TextSize = 13
   popTitle.TextXAlignment = Enum.TextXAlignment.Left; popTitle.ZIndex = 11; popTitle.Parent = pop
   local popBox = Instance.new("TextBox")
-  popBox.Size = UDim2.new(1, -12, 1, -74); popBox.Position = UDim2.new(0, 6, 0, 28); popBox.MultiLine = true
+  popBox.Size = UDim2.new(1, -20, 1, -86); popBox.Position = UDim2.new(0, 10, 0, 36); popBox.MultiLine = true
   popBox.ClearTextOnFocus = false; popBox.TextEditable = true; popBox.TextWrapped = true
   popBox.TextXAlignment = Enum.TextXAlignment.Left; popBox.TextYAlignment = Enum.TextYAlignment.Top
-  popBox.BackgroundColor3 = PANEL; popBox.TextColor3 = WHITE; popBox.Font = Enum.Font.Code; popBox.TextSize = 12
-  popBox.ZIndex = 11; popBox.Parent = pop
+  popBox.BackgroundColor3 = SURF; popBox.TextColor3 = TEXT; popBox.Font = Enum.Font.RobotoMono; popBox.TextSize = 12
+  popBox.ZIndex = 11; corner(popBox, 8); stroke(popBox, DIVIDER, 1); popBox.Parent = pop
   local popClose = Instance.new("TextButton")
-  popClose.Size = UDim2.new(0, 100, 0, 32); popClose.Position = UDim2.new(0.5, -50, 1, -38); popClose.Text = "Close"
-  popClose.BackgroundColor3 = BTN; popClose.TextColor3 = WHITE; popClose.Font = Enum.Font.GothamBold
-  popClose.ZIndex = 11; corner(popClose, 5); popClose.Parent = pop
+  popClose.Size = UDim2.new(0, 120, 0, 34); popClose.Position = UDim2.new(0.5, -60, 1, -42); popClose.Text = "Close"
+  popClose.BackgroundColor3 = ACCENT; popClose.TextColor3 = WHITE; popClose.Font = Enum.Font.GothamMedium; popClose.TextSize = 13
+  popClose.ZIndex = 11; corner(popClose, 8); popClose.Parent = pop
   popClose.MouseButton1Click:Connect(function() pop.Visible = false end)
   self.pop, self.popTitle, self.popBox = pop, popTitle, popBox
 
-  -- wiring
+  -- ===== wiring =====
   self.pauseB.MouseButton1Click:Connect(function() controller:togglePause() end)
   clearB.MouseButton1Click:Connect(function() controller:clearHistory() end)
   copyB.MouseButton1Click:Connect(function() controller:copyAll() end)
@@ -1956,8 +2065,16 @@ function UI:mount(controller)
     if f and f.autoScroll then controller:setAutoScroll(false) else controller:scrollToBottom() end
   end)
   topB.MouseButton1Click:Connect(function() self.jumpTop = true; controller:scrollToTop() end)
+  endB.MouseButton1Click:Connect(function() controller:scrollToBottom() end)
   hideB.MouseButton1Click:Connect(function() console:close() end)
   bubble.MouseButton1Click:Connect(function() console:open() end)
+  sizeB.MouseButton1Click:Connect(function()
+    self.big = not self.big
+    local t = self.big and LARGE or NORMAL
+    main.Size, main.Position = t[1], t[2]
+    sizeB.Text = self.big and "Smaller" or "Bigger"
+    task.defer(function() controller:refresh() end)
+  end)
   search:GetPropertyChangedSignal("Text"):Connect(function() controller:setSearch(search.Text) end)
 
   -- user scrolling up turns auto-scroll off; scrolling to the bottom turns it on
@@ -1981,7 +2098,10 @@ function UI:showText(title, text)
   if not self.pop then return end
   self.popTitle.Text = title or "Text"; self.popBox.Text = text or ""; self.pop.Visible = true
 end
-function UI:destroy() if self.gui then self.gui:Destroy() end end
+function UI:destroy()
+  for _, c in ipairs(self.conns) do pcall(function() c:Disconnect() end) end
+  if self.gui then self.gui:Destroy() end
+end
 
 -- copy one error plus the entries around it
 function UI:copyErrorWithContext(id)
@@ -2004,69 +2124,105 @@ function UI:copyErrorWithContext(id)
     local okc, r = pcall(clip.copy, text)
     copied = okc and r == true
   end
-  if copied then self.status.Text = "Copied error #" .. id .. " + history"
+  if copied then self.status.Text = "Copied error #" .. id .. " + surrounding history"
   else self:showText("Error + history (select all and copy)", text) end
 end
 
 function UI:getRow(i)
   local r = self.rows[i]
   if r then return r end
-  local b = Instance.new("TextButton")
-  b.AutomaticSize = Enum.AutomaticSize.Y; b.Size = UDim2.new(1, -4, 0, 22)
-  b.BackgroundColor3 = Color3.fromRGB(70,32,36); b.BackgroundTransparency = 1
-  b.Font = Enum.Font.Code; b.TextSize = 12; b.TextWrapped = true; b.AutoButtonColor = false
-  b.TextXAlignment = Enum.TextXAlignment.Left; b.TextYAlignment = Enum.TextYAlignment.Top
-  b.LayoutOrder = i
-  local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 4); pad.PaddingRight = UDim.new(0, 62); pad.Parent = b
+  local w = Instance.new("Frame")
+  w.AutomaticSize = Enum.AutomaticSize.Y; w.Size = UDim2.new(1, 0, 0, 28)
+  w.BorderSizePixel = 0; w.BackgroundTransparency = 1; w.LayoutOrder = i
+  local stripe = Instance.new("Frame")
+  stripe.Size = UDim2.new(0, 3, 1, -8); stripe.Position = UDim2.new(0, 5, 0, 4); stripe.BorderSizePixel = 0
+  corner(stripe, 2); stripe.Parent = w
+  local t = Instance.new("TextButton")
+  t.AutomaticSize = Enum.AutomaticSize.Y; t.Size = UDim2.new(1, 0, 0, 28); t.BackgroundTransparency = 1
+  t.RichText = true; t.Font = Enum.Font.RobotoMono; t.TextSize = 13; t.TextWrapped = true; t.Text = ""
+  t.TextXAlignment = Enum.TextXAlignment.Left; t.TextYAlignment = Enum.TextYAlignment.Top
+  t.AutoButtonColor = false; t.TextColor3 = TEXT
+  local pad = Instance.new("UIPadding")
+  pad.PaddingLeft = UDim.new(0, 16); pad.PaddingRight = UDim.new(0, 8); pad.PaddingTop = UDim.new(0, 6); pad.PaddingBottom = UDim.new(0, 6)
+  pad.Parent = t
+  t.Parent = w
+  local div = Instance.new("Frame")
+  div.Size = UDim2.new(1, -16, 0, 1); div.Position = UDim2.new(0, 8, 1, -1); div.BackgroundColor3 = DIVIDER
+  div.BorderSizePixel = 0; div.Parent = w
   local cb = Instance.new("TextButton")
-  cb.Size = UDim2.new(0, 54, 0, 20); cb.Position = UDim2.new(1, -58, 0, 1); cb.Text = "Copy"
-  cb.BackgroundColor3 = BTN; cb.TextColor3 = WHITE; cb.Font = Enum.Font.GothamBold; cb.TextSize = 11
-  cb.Visible = false; corner(cb, 4); cb.Parent = b
-  r = { btn = b, copy = cb, id = nil, hasDetails = false }
-  b.MouseButton1Click:Connect(function() if r.id and r.hasDetails then self.controller:toggleExpanded(r.id) end end)
+  cb.Size = UDim2.new(0, 56, 0, 24); cb.Position = UDim2.new(1, -64, 0, 5); cb.Text = "Copy"
+  cb.BackgroundColor3 = RAISED; cb.TextColor3 = COLORS.ERROR; cb.Font = Enum.Font.GothamMedium; cb.TextSize = 11
+  cb.ZIndex = 3; cb.Visible = false; corner(cb, 6); stroke(cb, Color3.fromRGB(120,52,58), 1); cb.Parent = w
+  r = { wrap = w, stripe = stripe, text = t, pad = pad, copy = cb, id = nil, hasDetails = false }
+  t.MouseButton1Click:Connect(function() if r.id and r.hasDetails then self.controller:toggleExpanded(r.id) end end)
   cb.MouseButton1Click:Connect(function() if r.id then self:copyErrorWithContext(r.id) end end)
-  b.Parent = self.list
+  w.Parent = self.list
   self.rows[i] = r
   return r
 end
 
 function UI:render(frame)
   self.frame = frame
-  local compact = frame.layout.compact
-  self.pauseB.Text = frame.paused and ("Resume" .. (frame.pending > 0 and (" +" .. frame.pending) or "")) or "Pause"
-  self.pauseB.BackgroundColor3 = frame.paused and Color3.fromRGB(150,100,40) or BTN
-  self.autoB.Text = frame.autoScroll and "Auto:ON" or "Auto:OFF"
-  self.autoB.BackgroundColor3 = frame.autoScroll and ON or BTN
+  -- buttons
+  local paused = frame.paused
+  self.pauseB.Text = paused and ("Resume" .. (frame.pending > 0 and (" +" .. frame.pending) or "")) or "Pause"
+  self.pauseB.BackgroundColor3 = paused and COLORS.WARNING or ACCENT
+  self.pauseB.TextColor3 = paused and Color3.fromRGB(30,24,6) or WHITE
+  self.pauseB.Size = UDim2.new(0, paused and 104 or 74, 1, 0)
+  self.autoB.Text = frame.autoScroll and "Auto: ON" or "Auto: OFF"
+  self.autoB.BackgroundColor3 = frame.autoScroll and mix(COLORS.SUCCESS, BG, 0.72) or RAISED
+  self.autoB.TextColor3 = frame.autoScroll and COLORS.SUCCESS or MUTED
+  self.dot.BackgroundColor3 = paused and COLORS.WARNING or COLORS.SUCCESS
+  -- chips
   for _, lv in ipairs(frame.levelOrder) do
     local c = self.chips[lv]
     if c then
-      c.Text = lv .. " " .. tostring(frame.levelCounts[lv] or 0)
-      c.BackgroundColor3 = frame.levels[lv] and ON or BTN
+      local on = frame.levels[lv]
+      c.btn.Text = lv .. "  " .. tostring(frame.levelCounts[lv] or 0)
+      c.btn.BackgroundColor3 = on and mix(COLORS[lv], BG, 0.84) or SURF
+      c.btn.TextColor3 = on and TEXT or Color3.fromRGB(95,102,120)
+      c.dot.BackgroundColor3 = on and COLORS[lv] or Color3.fromRGB(70,76,92)
+      c.stroke.Color = on and mix(COLORS[lv], BG, 0.45) or BORDER
     end
   end
+  self.summary.Text = string.format("%d logs   |   %d errors   |   %d warnings", frame.history,
+    frame.levelCounts.ERROR or 0, frame.levelCounts.WARNING or 0)
 
-  local n = #frame.rows
+  -- rows
+  local n, toExpand = #frame.rows, nil
   for i = 1, n do
     local row, data = self:getRow(i), frame.rows[i]
     row.id, row.hasDetails = data.id, data.hasDetails
-    local head = data.timeText .. " " .. data.level
-    if frame.layout.showCategory then head = head .. " [" .. data.category .. "]" end
-    local marker = data.hasDetails and (data.expanded and "v " or "> ") or "  "
-    local text = marker .. head .. ": " .. data.summary
-    if data.expanded and data.details then text = text .. "\n" .. data.details end
-    row.btn.Text = text
-    row.btn.TextColor3 = COLORS[data.level] or WHITE
-    row.btn.TextSize = compact and 12 or 14
-    row.btn.BackgroundTransparency = data.isError and 0 or 1
+    local lvl = string.format("%-7s", data.level)
+    local s = string.format('<font color="#6f778a">%s</font>  <b><font color="%s">%s</font></b>',
+      esc(data.timeText), HEX[data.level] or "#ffffff", lvl)
+    if frame.layout.showCategory then s = s .. ' <font color="#7f9bd0">' .. esc(data.category) .. '</font> ' end
+    local arrow = data.hasDetails and (data.expanded and "v " or "> ") or ""
+    s = s .. " " .. arrow .. esc(data.summary)
+    if data.expanded and data.details then
+      s = s .. '\n<font color="#a3abbd">' .. esc(data.details) .. "</font>"
+    end
+    row.text.Text = s
+    row.text.TextColor3 = data.isError and Color3.fromRGB(255,190,190) or TEXT
+    row.pad.PaddingRight = UDim.new(0, data.isError and 76 or 8)
+    row.stripe.BackgroundColor3 = COLORS[data.level] or WHITE
+    local tint = TINT[data.level]
+    row.wrap.BackgroundColor3 = tint or BG
+    row.wrap.BackgroundTransparency = tint and 0 or 1
     row.copy.Visible = data.isError
-    row.btn.Visible = true
+    row.wrap.Visible = true
+    -- errors open by themselves the first time they appear
+    if data.isError and data.hasDetails and not self.seen[data.id] then
+      self.seen[data.id] = true
+      if not data.expanded then toExpand = toExpand or {}; toExpand[#toExpand + 1] = data.id end
+    end
   end
-  for i = n + 1, #self.rows do self.rows[i].btn.Visible = false end
+  for i = n + 1, #self.rows do self.rows[i].wrap.Visible = false end
 
   local st = frame.status
   if not st then
-    st = string.format("Showing %d of %d matching | history %d/%d%s", n, frame.matching, frame.history, frame.capacity,
-      frame.dropped > 0 and (" | " .. frame.dropped .. " old dropped") or "")
+    st = string.format("Showing %d of %d matching   |   history %d / %d%s   |   tap a row marked > to expand it", n, frame.matching,
+      frame.history, frame.capacity, frame.dropped > 0 and ("   |   " .. frame.dropped .. " old dropped") or "")
   end
   self.status.Text = st
 
@@ -2079,6 +2235,9 @@ function UI:render(frame)
     task.wait(0.15)
     self.programmatic = false
   end)
+  if toExpand then
+    for _, id in ipairs(toExpand) do self.controller:setExpanded(id, true) end
+  end
 end
 
 --================================================================================
