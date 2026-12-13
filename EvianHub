@@ -336,6 +336,23 @@ local navigate, setCompact, setWindowVisible, applyScale, centerWindow, resetPos
 local toastHost = make("Frame", { AnchorPoint = V2(1, 1), Position = N(1, -14, 1, -14), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
 
+-- Selection confirmations stay visible outside the menu, beneath the Roblox cash display.
+local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 124), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = selectionToastHost })
+
+local function selectionToast(kind, text)
+    local style = { ok = { "okBg", "ok", Icons.check }, info = { "raised", "text", Icons.info }, warn = { "warnBg", "warn", Icons.warn } }
+    local s = style[kind] or style.info
+    local kids = {}
+    for _, ch in ipairs(selectionToastHost:GetChildren()) do if ch:IsA("Frame") then table.insert(kids, ch) end end
+    if #kids >= 2 then kids[1]:Destroy() end
+    local f = make("Frame", { Size = N(1, 0, 0, 38), BackgroundColor3 = "@" .. s[1], Parent = selectionToastHost })
+    corner(f, 8)
+    stroke(f, s[2], 1, 0.6)
+    lbl(f, s[3] .. "  " .. text, O(12, 0), N(1, -24, 1, 0), { TextColor3 = "@" .. s[2], TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
+    task.delay(4.5, function() if f.Parent then f:Destroy() end end)
+end
+
 local function toast(kind, text)
 	local style = { ok = { "okBg", "ok", Icons.check }, info = { "raised", "text", Icons.info }, error = { "dangerBg", "dangerText", "!" }, warn = { "warnBg", "warn", Icons.warn } }
 	local s = style[kind] or style.info
@@ -4030,7 +4047,8 @@ local AutoSawmillStage1 = (function()
             if not tree then notice(problem, "warn"); return end
             current.tree = tree
             current.step = "sawmill"
-            notice("Tree selected: " .. tree.class .. ". Now tap your placed sawmill.")
+            selectionToast("ok", "Tree selected: " .. tree.class)
+            notice("Now tap your placed sawmill.")
             return
         end
 
@@ -4060,6 +4078,7 @@ local AutoSawmillStage1 = (function()
                 end
             end,
         })
+        selectionToast("ok", "Sawmill selected: " .. mill.itemName)
         notice("Both objects identified. Review the confirmation window.")
     end
     local function stop()
