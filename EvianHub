@@ -4273,6 +4273,134 @@ end)()
 AutoSawmillStage2 = (function()
     local active = false
     local preparedLogs = nil
+    local lastClassification = nil
+
+    -- Stage 3 is inspection-only. Read the live dimensions from the placed
+    -- sawmill, then compare each prepared log against that mill's data limits.
+    local function runStage3(selection, logs)
+        local mill = selection and selection.sawmill
+        local model = mill and mill.model
+        local playerModels = workspace:FindFirstChild("PlayerModels")
+        if not model or not playerModels or not model:IsDescendantOf(playerModels) then
+            selectionToast("warn", "Stage 3 could not inspect the selected sawmill: it is no longer loaded.")
+            return
+        end
+        local owner = model:FindFirstChild("Owner")
+        if owner and owner:IsA("ObjectValue") and owner.Value ~= LocalPlayer then
+            selectionToast("warn", "Stage 3 stopped: sawmill ownership changed.")
+            return
+        end
+
+        local settings = model:FindFirstChild("Settings")
+        local dimX = settings and settings:FindFirstChild("DimX")
+        local dimY = settings and settings:FindFirstChild("DimZ")
+        local xSize = dimX and tonumber(dimX.Value)
+        local ySize = dimY and tonumber(dimY.Value)
+        if not xSize or not ySize or xSize <= 0 or ySize <= 0 then
+            selectionToast("warn", "Stage 3 cannot read the sawmill's live X/Y settings. No logs were classified.")
+            return
+        end
+
+        local itemInfo = game:GetService("ReplicatedStorage"):FindFirstChild("ClientItemInfo")
+        local machineInfo
+        if itemInfo then
+            for _, entry in ipairs(itemInfo:GetChildren()) do
+                local displayName = entry:FindFirstChild("ItemName")
+                if displayName and displayName:IsA("StringValue") and displayName.Value == mill.itemName then
+                    machineInfo = entry
+                    break
+                end
+            end
+        end
+        local otherInfo = machineInfo and machineInfo:FindFirstChild("OtherInfo")
+        local maxLengthValue = otherInfo and otherInfo:FindFirstChild("MaxLogLength")
+        local maxThickValue = otherInfo and otherInfo:FindFirstChild("MaxLogThick")
+        local maxLength = maxLengthValue and tonumber(maxLengthValue.Value)
+        local maxThickness = maxThickValue and tonumber(maxThickValue.Value)
+        if not maxLength or not maxThickness or maxLength <= 0 or maxThickness <= 0 then
+            selectionToast("warn", "Stage 3 cannot read this sawmill's input limits. No logs were classified.")
+            return
+        end
+
+        -- LT2's minimum-plank rule is a 0.2-length plank at the live
+        -- cross-section. WoodSection dimensions are measured along local Y
+        -- for length; X/Z are its cross-section. Volume uses X * Y * Z.
+        local minimumVolume = 0.2 * xSize * ySize
+        local counts = {suitable = 0, tooLong = 0, tooThick = 0, tooSmall = 0, unknown = 0}
+        local results = {}
+
+        for _, item in ipairs(logs or {}) do
+            local logModel = item and item.model
+            local sections = {}
+            local valid = logModel and logModel.Parent ~= nil
+            if valid then
+                for _, section in ipairs(logModel:GetChildren()) do
+                    if section:IsA("BasePart") and section.Name == "WoodSection" then
+                        table.insert(sections, section)
+                    end
+                end
+            end
+
+            local totalVolume, longest, thickest = 0, 0, 0
+            if #sections == 0 then valid = false end
+            if valid then
+                for _, section in ipairs(sections) do
+                    local size = section.Size
+                    if size.X <= 0 or size.Y <= 0 or size.Z <= 0 then
+                        valid = false
+                        break
+                    end
+                    totalVolume += size.X * size.Y * size.Z
+                    longest = math.max(longest, size.Y)
+                    thickest = math.max(thickest, size.X, size.Z)
+                end
+            end
+
+            local category
+            if not valid then
+                category = "unknown"
+            elseif longest > maxLength + 0.01 then
+                category = "tooLong"
+            elseif thickest > maxThickness + 0.01 then
+                category = "tooThick"
+            elseif totalVolume + 0.0001 < minimumVolume then
+                category = "tooSmall"
+            else
+                category = "suitable"
+            end
+            counts[category] += 1
+            table.insert(results, {
+                model = logModel,
+                category = category,
+                volume = totalVolume,
+                length = longest,
+                thickness = thickest,
+            })
+        end
+
+        lastClassification = {
+            sawmill = model,
+            x = xSize,
+            y = ySize,
+            minimumVolume = minimumVolume,
+            maxLength = maxLength,
+            maxThickness = maxThickness,
+            counts = counts,
+            logs = results,
+        }
+        local summary = "Stage 3 inspection complete · " .. mill.itemName
+            .. "\\nLive plank setting: X " .. string.format("%.1f", xSize)
+            .. " × Y " .. string.format("%.1f", ySize)
+            .. "\\nSuitable: " .. counts.suitable
+            .. "   Too long: " .. counts.tooLong
+            .. "\\nToo thick: " .. counts.tooThick
+            .. "   Too small: " .. counts.tooSmall
+            .. "\\nUnknown: " .. counts.unknown
+            .. "\\n\\nInspection only. No logs were moved, cut, or fed into the sawmill."
+        local kind = counts.unknown > 0 and "warn" or (counts.suitable > 0 and "ok" or "info")
+        selectionToast(kind, summary)
+    end
+
     local function start(selection)
         if active then
             selectionToast("warn", "Auto Sawmill Stage 2 is already running.")
@@ -4297,7 +4425,9 @@ AutoSawmillStage2 = (function()
                 local count, sections = #logs, 0
                 for _, item in ipairs(logs) do sections += item.sectionCount end
                 selectionToast("ok", "Stage 2 complete. " .. count .. " log model(s), " .. sections
-                    .. " wood section(s) verified. Ready for Stage 3.")
+                    .. " wood section(s) verified. Starting Stage 3 inspection...")
+                task.wait(0.25)
+                runStage3(selection, preparedLogs)
             else
                 selectionToast("warn", "Stage 2 stopped: " .. tostring(message or "The resulting logs could not be verified."))
             end
