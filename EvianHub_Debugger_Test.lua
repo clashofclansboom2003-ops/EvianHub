@@ -288,7 +288,7 @@ local function drawIcon(parent, kind, colorKey, size, position)
 	local scale, z = size / 16, holder.ZIndex
 	local function px(v) return math.max(1, math.floor(v * scale + 0.5)) end
 	local function line(x, y, w, h, rotation)
-		return make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundColor3 = col(colorKey or "text"),
+		return make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundColor3 = "@" .. (colorKey or "text"),
 			BorderSizePixel = 0, Rotation = rotation or 0, Active = false, Selectable = false, ZIndex = z, Parent = holder })
 	end
 	local function ring(x, y, w, h, radius)
@@ -298,7 +298,7 @@ local function drawIcon(parent, kind, colorKey, size, position)
 		return f
 	end
 	local function dot(x, y, w, h)
-		local f = make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundColor3 = col(colorKey or "text"),
+		local f = make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundColor3 = "@" .. (colorKey or "text"),
 			BorderSizePixel = 0, Active = false, Selectable = false, ZIndex = z, Parent = holder })
 		corner(f, math.max(1, px(math.min(w, h) / 2))); return f
 	end
@@ -361,7 +361,6 @@ local function drawIcon(parent, kind, colorKey, size, position)
 	elseif kind == "help" then ring(1,1,14,14,8); line(6,4,5,2,-30); dot(7,10,2,2)
 	elseif kind == "phone" then ring(4,1,8,14,2); line(7,12,2,1)
 	else dot(6,6,4,4) end
-	onTheme(function() setDrawIconColor(holder, col(colorKey or "text")) end)
 	return holder
 end
 
