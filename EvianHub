@@ -4412,7 +4412,10 @@ AutoSawmillStage2 = (function()
                     error("Sawmill intake orientation is invalid.")
                 end
 
-                local boxCFrame, boxSize = logModel:GetBoundingBox()
+                -- Use the actual WoodSection that Stage 3 measured. A Model
+                -- bounding box can have a different orientation from the log's
+                -- length axis, so it must not be used to orient the feed.
+                local referenceSection = sections[1]
                 local millBoxCFrame = model:GetBoundingBox()
                 local towardMill = millBoxCFrame.Position - intakeFrame.Position
                 local directionDot = towardMill:Dot(forward)
@@ -4421,18 +4424,19 @@ AutoSawmillStage2 = (function()
                 end
                 local inward = directionDot > 0 and forward or -forward
                 local outward = -inward
-                -- Keep the frame right-handed when the inferred feed direction
-                -- is opposite the Particles LookVector.
+                -- WoodSection.Size.Y is the same length axis used by Stage 3.
+                -- Build a target frame for that section, then preserve the
+                -- model's exact offset from the section when moving the model.
                 local logRight = inward:Cross(up).Unit
-                local logHalfLength = boxSize.Y * 0.5
+                local logHalfLength = referenceSection.Size.Y * 0.5
                 if logHalfLength <= 0 then error("The selected log has no measurable length.") end
 
-                -- Put the leading end just inside the loading mouth and keep
-                -- the rest of the log outside it, aligned with the mill axis.
+                -- Place the leading end just inside the intake while keeping
+                -- the rest of the log outside, aligned with the mill axis.
                 local targetPosition = intakeFrame.Position + outward * math.max(0, logHalfLength - 0.12)
-                local targetBox = CFrame.fromMatrix(targetPosition, logRight, inward, up)
+                local targetSectionFrame = CFrame.fromMatrix(targetPosition, logRight, inward, up)
                 local pivot = logModel:GetPivot()
-                local targetPivot = targetBox * boxCFrame:ToObjectSpace(pivot)
+                local targetPivot = targetSectionFrame * referenceSection.CFrame:ToObjectSpace(pivot)
 
                 selectionToast("info", "Stage 4 · Feeding log " .. index .. " of " .. #suitable .. "...")
                 if requestOwner then requestOwner:FireServer(sections[1]) end
