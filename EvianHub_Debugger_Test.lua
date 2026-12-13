@@ -383,24 +383,26 @@ local function selectionToast(kind, text, actions, options)
     activeSelectionCard = card
     corner(card, 10)
     stroke(card, st[2], 1, 0.35)
-    local labelWidth = options.persistent and -48 or -28
     local labelHeight = options.persistent and (cardHeight - 22) or (actions and 78 or 36)
-    lbl(card, st[3] .. "  " .. tostring(text), O(14, options.persistent and 34 or 9), N(1, labelWidth, 0, labelHeight), {
+    drawIcon(card, st[3], st[2], 16, O(14, options.persistent and 10 or 19))
+    lbl(card, tostring(text), O(38, options.persistent and 34 or 9), N(1, -52, 0, labelHeight), {
         TextColor3 = "@" .. st[2], TextSize = 13, TextWrapped = true,
         TextYAlignment = options.persistent and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
         TextTruncate = Enum.TextTruncate.None,
     })
     if options.persistent then
         local close = make("TextButton", {
-            Text = "×", Position = N(1, -32, 0, 7), Size = O(24, 24),
-            BackgroundColor3 = "@raised", TextColor3 = "@text",
-            Font = F.bold, TextSize = 18, Parent = card,
+            Text = "", Position = N(1, -32, 0, 7), Size = O(24, 24),
+            BackgroundColor3 = "@raised", TextColor3 = "@text", Parent = card,
         })
         corner(close, 6)
+        drawIcon(close, "close", "text", 12, N(0.5, -6, 0.5, -6))
         close.Activated:Connect(function()
             if activeSelectionCard == card then clearSelectionNotice() end
         end)
-    elseif kind == "ok" and not actions then
+    elseif not actions then
+        -- Every ordinary notice expires after four seconds. A newer notice
+        -- replaces this one, and this timer cannot remove the newer card.
         task.delay(4, function()
             if activeSelectionCard == card then clearSelectionNotice() end
         end)
@@ -426,7 +428,7 @@ local function selectionToast(kind, text, actions, options)
 end
 
 local function toast(kind, text)
-	local style = { ok = { "okBg", "ok", Icons.check }, info = { "raised", "text", Icons.info }, error = { "dangerBg", "dangerText", "!" }, warn = { "warnBg", "warn", Icons.warn } }
+	local style = { ok = { "okBg", "ok", "check" }, info = { "raised", "text", "info" }, error = { "dangerBg", "dangerText", "warn" }, warn = { "warnBg", "warn", "warn" } }
 	local s = style[kind] or style.info
 	local kids = {}
 	for _, ch in ipairs(toastHost:GetChildren()) do if ch:IsA("Frame") then table.insert(kids, ch) end end
@@ -434,8 +436,9 @@ local function toast(kind, text)
 	local f = make("Frame", { Size = N(1, 0, 0, 36), BackgroundColor3 = "@" .. s[1], Parent = toastHost })
 	corner(f, 8)
 	stroke(f, s[2], 1, 0.6)
-	lbl(f, s[3] .. "  " .. text, O(12, 0), N(1, -24, 1, 0), { TextColor3 = "@" .. s[2], TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
-	task.delay(2.8, function() if f.Parent then f:Destroy() end end)
+	drawIcon(f, s[3], s[2], 14, O(10, 11))
+	lbl(f, text, O(32, 0), N(1, -40, 1, 0), { TextColor3 = "@" .. s[2], TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
+	task.delay(4, function() if f.Parent then f:Destroy() end end)
 end
 function Hub:Notify(kind, text) toast(kind, text) end
 
@@ -841,7 +844,14 @@ local function addDropdown(parent, spec)
 		local colr
 		for _, it in ipairs(items) do if it.label == label then colr = it.color end end
 		sw.Visible = colr ~= nil
-		if colr then sw.BackgroundColor3 = colr end
+		if colr then
+			sw.BackgroundColor3 = colr
+			text.Position = O(36, 0)
+			text.Size = N(1, -68, 1, 0)
+		else
+			text.Position = O(14, 0)
+			text.Size = N(1, -44, 1, 0)
+		end
 		if not silent then Hub:Emit(spec.id, label) Hub:Log(spec.label .. ": " .. label) end
 	end
 	c.set = set
@@ -4287,7 +4297,7 @@ local DismemberTree = (function()
         lastNotice, lastNoticeAt = message, os.clock()
         selectionToast("info", "Dismember Tree · " .. tostring(message))
     end
-    function Notifications.clear() end
+    function Notifications.clear() clearSelectionNotice() end
     local function disconnectSelection()
         if inputConn then inputConn:Disconnect(); inputConn = nil end
         if touchConn then touchConn:Disconnect(); touchConn = nil end
