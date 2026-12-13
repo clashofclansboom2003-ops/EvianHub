@@ -1,1 +1,0 @@
-getgenv().AuroraKey = "aur_0KI-xQQkbVpfErK4nFAf9guvoE5wXjRrGVweBEy4V-U"; loadstring(game:HttpGet("https://tehsilent.wtf/script"))()
