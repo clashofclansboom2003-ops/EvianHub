@@ -4293,6 +4293,7 @@ AutoSawmillStage2 = (function()
     -- Stage 3 is inspection-only. Read the live dimensions from the placed
     -- sawmill, then compare each prepared log against that mill's data limits.
     local function runStage3(selection, logs)
+        lastClassification = nil
         local mill = selection and selection.sawmill
         local model = mill and mill.model
         local playerModels = workspace:FindFirstChild("PlayerModels")
