@@ -637,8 +637,9 @@ local function openPanel(key, title, w, h, build)
 	panels[key] = p
 	local bar = make("Frame", { Size = N(1, 0, 0, 40), BackgroundTransparency = 1, Parent = p })
 	lbl(bar, title, O(16, 0), N(1, -60, 1, 0), { Font = F.bold, TextSize = 13 })
-	local x = make("TextButton", { Text = Icons.close, AnchorPoint = V2(1, 0.5), Position = N(1, -8, 0.5, 0), Size = O(30, 28), BackgroundColor3 = "@raised", Parent = bar })
+	local x = make("TextButton", { Text = "", AnchorPoint = V2(1, 0.5), Position = N(1, -8, 0.5, 0), Size = O(30, 28), BackgroundColor3 = "@raised", Parent = bar })
 	corner(x, 6)
+	drawIcon(x, "close", "text", 13, N(0.5, -6.5, 0.5, -6.5))
 	x.Activated:Connect(function() panels[key] = nil p:Destroy() end)
 	make("Frame", { Position = O(0, 40), Size = N(1, 0, 0, 1), BackgroundColor3 = "@border", Parent = p })
 	makeDraggable(bar, p, {
@@ -2601,7 +2602,7 @@ function Hub.openConfig()
 			end)
 		end
 		addButton(body, { id = "config_new_profile", label = "New profile", icon = Icons.add, style = "ghost", size = N(1, 0, 0, 38) })
-		Hub:On("config_new_profile", function() toast("info", "Name a profile under Settings › Profiles & Backups") end)
+		Hub:On("config_new_profile", function() toast("info", "Name a profile under Settings / Profiles & Backups") end)
 	end)
 end
 
