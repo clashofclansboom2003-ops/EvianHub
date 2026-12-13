@@ -4360,23 +4360,6 @@ AutoSawmillStage2 = (function()
             return
         end
 
-        local function outputEvidence(before)
-            for _, candidate in ipairs(logsFolder:GetChildren()) do
-                if not before[candidate] and candidate:IsA("Model") then
-                    local candidateOwner = candidate:FindFirstChild("Owner")
-                    if candidateOwner and candidateOwner:IsA("ObjectValue")
-                        and candidateOwner.Value == LocalPlayer then
-                        for _, part in ipairs(candidate:GetChildren()) do
-                            if part:IsA("BasePart") and part.Name == "WoodSection" then
-                                return true
-                            end
-                        end
-                    end
-                end
-            end
-            return false
-        end
-
         local processed, failed, skipped = 0, 0, 0
         selectionToast("info", "Stage 4 · Starting automatic feeding of " .. #suitable .. " suitable log(s).")
         local ok, problem = pcall(function()
@@ -4416,8 +4399,11 @@ AutoSawmillStage2 = (function()
                     continue
                 end
 
-                -- Align the log's local Y/length axis to the live intake
-                -- forward vector, using the sawmill's own orthogonal frame.
+                -- The log's local Y axis is its length axis. Determine which
+                -- way points INTO the mill by comparing the captured intake
+                -- direction with the placed sawmill's own bounding-box centre.
+                -- This avoids guessing a world direction or placing the log's
+                -- centre directly on the mouth.
                 local intakeFrame = intake.CFrame
                 local right = intakeFrame.RightVector
                 local forward = intakeFrame.LookVector
@@ -4425,31 +4411,52 @@ AutoSawmillStage2 = (function()
                 if right.Magnitude < 0.99 or forward.Magnitude < 0.99 or up.Magnitude < 0.99 then
                     error("Sawmill intake orientation is invalid.")
                 end
-                local boxCFrame = logModel:GetBoundingBox()
-                local targetBox = CFrame.fromMatrix(intakeFrame.Position, right, forward, up)
+
+                local boxCFrame, boxSize = logModel:GetBoundingBox()
+                local millBoxCFrame = model:GetBoundingBox()
+                local towardMill = millBoxCFrame.Position - intakeFrame.Position
+                local directionDot = towardMill:Dot(forward)
+                if math.abs(directionDot) < 0.05 then
+                    error("Could not determine which side of the intake faces into the sawmill.")
+                end
+                local inward = directionDot > 0 and forward or -forward
+                local outward = -inward
+                local logHalfLength = boxSize.Y * 0.5
+                if logHalfLength <= 0 then error("The selected log has no measurable length.") end
+
+                -- Put the leading end just inside the loading mouth and keep
+                -- the rest of the log outside it, aligned with the mill axis.
+                local targetPosition = intakeFrame.Position + outward * math.max(0, logHalfLength - 0.12)
+                local targetBox = CFrame.fromMatrix(targetPosition, right, inward, up)
                 local pivot = logModel:GetPivot()
                 local targetPivot = targetBox * boxCFrame:ToObjectSpace(pivot)
 
-                local before = {}
-                for _, candidate in ipairs(logsFolder:GetChildren()) do before[candidate] = true end
-
                 selectionToast("info", "Stage 4 · Feeding log " .. index .. " of " .. #suitable .. "...")
                 if requestOwner then requestOwner:FireServer(sections[1]) end
-                drag:FireServer(logModel)
-                task.wait(0.08)
-                if not stage4Alive(job) then break end
-                logModel:PivotTo(targetPivot)
-                drag:FireServer(logModel)
 
-                -- Do not advance unless the input model leaves LogModels AND
-                -- a new locally-owned wood model is observed as output evidence.
-                local deadline = os.clock() + 15
+                -- Match Evian Hub's already-working Get Tree movement method:
+                -- repeatedly assert ownership/drag state while pivoting the
+                -- whole log model. The character is never repositioned.
+                for moveAttempt = 1, 20 do
+                    if not stage4Alive(job) then break end
+                    if not logModel.Parent or not logModel:IsDescendantOf(logsFolder) then break end
+                    if requestOwner then requestOwner:FireServer(sections[1]) end
+                    drag:FireServer(logModel)
+                    logModel:PivotTo(targetPivot)
+                    task.wait(0.05)
+                end
+                if not stage4Alive(job) then break end
+
+                -- LT2 consumes the raw log model when the sawmill accepts it.
+                -- Do not require a second model to appear in LogModels: output
+                -- planks may be replicated in a different container.
+                local deadline = os.clock() + 20
                 local confirmed = false
                 while os.clock() < deadline and stage4Alive(job) do
                     if not model.Parent or not model:IsDescendantOf(playerModels) then
                         error("Selected sawmill disappeared while processing.")
                     end
-                    if not logModel:IsDescendantOf(logsFolder) and outputEvidence(before) then
+                    if not logModel:IsDescendantOf(logsFolder) then
                         confirmed = true
                         break
                     end
