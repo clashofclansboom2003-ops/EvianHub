@@ -495,9 +495,10 @@ local function selectionToast(kind, text, actions, options)
         close.Activated:Connect(function()
             if activeSelectionCard == card then clearSelectionNotice() end
         end)
-    elseif not actions then
-        -- Selection notices use the same short lifetime as ordinary toasts.
-        -- Each card owns its timer, so an older timer cannot remove a newer notice.
+    end
+    if not actions then
+        -- Every notice without action buttons disappears automatically,
+        -- including the expanded final-result cards.
         local duration = tonumber(options.duration) or 4
         task.delay(math.max(0, duration), function()
             if activeSelectionCard == card and card.Parent then
