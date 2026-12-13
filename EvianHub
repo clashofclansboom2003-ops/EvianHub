@@ -3350,7 +3350,9 @@ local DismemberTree = (function()
         if job ~= current then return end
         disconnectSelection()
         job = nil
-        
+        if current.auto and Hub.Controls.wood_auto_sawmill then
+            Hub.Controls.wood_auto_sawmill.set(false, true)
+        end
         paint(false)
         if current.humanoid and current.character == LocalPlayer.Character
             and current.axe and current.axe.Parent == current.character then
@@ -4061,7 +4063,8 @@ local DismemberTree = (function()
                     if input.UserInputType == Enum.UserInputType.MouseButton1 then
                         selectMillAt(current, input.Position, false)
                     elseif input.KeyCode == Enum.KeyCode.Escape then
-                        stop()
+                        current.cancelled = true
+                        finish(current, "Auto Sawmill cancelled.")
                     end
                 end)
                 touchConn = UserInputService.TouchTapInWorld:Connect(function(position, processed)
