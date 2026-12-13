@@ -46,16 +46,17 @@ local previous = parent:FindFirstChild("EvianDumper")
 if previous then previous:Destroy() end
 
 local Theme = {
-    bg = Color3.fromRGB(17, 18, 20),
-    panel = Color3.fromRGB(28, 30, 33),
-    inset = Color3.fromRGB(22, 24, 27),
-    raised = Color3.fromRGB(42, 45, 50),
-    border = Color3.fromRGB(45, 48, 54),
-    text = Color3.fromRGB(245, 246, 248),
-    sub = Color3.fromRGB(141, 148, 160),
-    accent = Color3.fromRGB(255, 230, 0),
-    green = Color3.fromRGB(57, 255, 20),
-    red = Color3.fromRGB(245, 95, 95)
+    -- Evian Hub Titanium Silver palette
+    bg = Color3.fromHex("#111214"),
+    panel = Color3.fromHex("#1C1E21"),
+    inset = Color3.fromHex("#16181B"),
+    raised = Color3.fromHex("#2A2D32"),
+    border = Color3.fromHex("#2D3036"),
+    text = Color3.fromHex("#FFFFFF"),
+    sub = Color3.fromHex("#8D94A0"),
+    accent = Color3.fromHex("#B6BDC8"),
+    green = Color3.fromHex("#34D399"),
+    red = Color3.fromHex("#FCA5A5")
 }
 
 local gui = Instance.new("ScreenGui")
@@ -109,8 +110,9 @@ local function button(parentObject, text, pos, size, callback, primary)
     return b
 end
 
+local REF_W, REF_H = 840, 518
 local main = create("Frame", {
-    Name = "Window", Size = UDim2.fromOffset(840, 518),
+    Name = "Window", Size = UDim2.fromOffset(REF_W, REF_H),
     AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
     BackgroundColor3 = Theme.bg, BorderSizePixel = 0, ClipsDescendants = true
 }, gui)
@@ -122,7 +124,9 @@ local function resize()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    scale.Scale = math.min(1, (viewport.X - 24) / 840, (viewport.Y - 24) / 518)
+    -- Match Evian Hub's fit-to-screen scaling, with Dumper set to 66%.
+    local fit = math.min(viewport.X * 0.98 / REF_W, viewport.Y * 0.97 / REF_H)
+    scale.Scale = math.clamp(fit * 0.66, 0.35, 2)
 end
 resize()
 if workspace.CurrentCamera then
@@ -131,7 +135,7 @@ end
 
 local header = create("Frame", {
     Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Theme.panel,
-    BorderSizePixel = 0
+    BorderSizePixel = 0, Active = true
 }, main)
 label(header, "◈  EVIAN DUMPER", UDim2.fromOffset(15, 0), UDim2.new(0, 220, 1, 0),
     {colour = Theme.accent, font = Enum.Font.GothamBold, textSize = 14})
@@ -142,23 +146,55 @@ local close = button(header, "×", UDim2.new(1, -38, 0, 7), UDim2.fromOffset(29,
 end, false)
 close.TextSize = 18
 
--- Match Evian Hub's draggable header behaviour.
+-- Evian Hub-style drag controller: touch and mouse, with scaled movement.
 do
-    local dragging, startInput, startPos
+    local dragging = false
+    local dragInput = nil
+    local startInputPosition = nil
+    local startFramePosition = nil
+    local dragThreshold = 8
+
+    header.Active = true
     header.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging, startInput, startPos = true, input, main.Position
+        local inputType = input.UserInputType
+        if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then
+            return
         end
+        if dragging then return end
+
+        dragging = true
+        dragInput = input
+        startInputPosition = input.Position
+        startFramePosition = main.Position
     end)
+
     UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input == startInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
-            local delta = input.Position - startInput.Position
-            main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
+        if not dragging then return end
+        local isMouseMove = dragInput.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement
+        local isTouchMove = input == dragInput
+        if not isMouseMove and not isTouchMove then return end
+
+        local delta = input.Position - startInputPosition
+        if math.abs(delta.X) + math.abs(delta.Y) < dragThreshold then return end
+
+        local divisor = math.max(scale.Scale, 0.01)
+        local x = startFramePosition.X.Offset + delta.X / divisor
+        local y = startFramePosition.Y.Offset + delta.Y / divisor
+        main.Position = UDim2.new(startFramePosition.X.Scale, x,
+            startFramePosition.Y.Scale, y)
     end)
+
     UserInputService.InputEnded:Connect(function(input)
-        if input == startInput then dragging = false end
+        if not dragging then return end
+        if input == dragInput
+            or (dragInput.UserInputType == Enum.UserInputType.MouseButton1
+                and input.UserInputType == Enum.UserInputType.MouseButton1) then
+            dragging = false
+            dragInput = nil
+            startInputPosition = nil
+            startFramePosition = nil
+        end
     end)
 end
 
