@@ -4389,14 +4389,14 @@ AutoSawmillStage2 = (function()
             logs = results,
         }
         local summary = "Stage 3 inspection complete · " .. mill.itemName
-            .. "\\nLive plank setting: X " .. string.format("%.1f", xSize)
+            .. "\nLive plank setting: X " .. string.format("%.1f", xSize)
             .. " × Y " .. string.format("%.1f", ySize)
-            .. "\\nSuitable: " .. counts.suitable
+            .. "\nSuitable: " .. counts.suitable
             .. "   Too long: " .. counts.tooLong
-            .. "\\nToo thick: " .. counts.tooThick
+            .. "\nToo thick: " .. counts.tooThick
             .. "   Too small: " .. counts.tooSmall
-            .. "\\nUnknown: " .. counts.unknown
-            .. "\\n\\nInspection only. No logs were moved, cut, or fed into the sawmill."
+            .. "\nUnknown: " .. counts.unknown
+            .. "\n\nInspection only. No logs were moved, cut, or fed into the sawmill."
         local kind = counts.unknown > 0 and "warn" or (counts.suitable > 0 and "ok" or "info")
         selectionToast(kind, summary)
     end
