@@ -9,7 +9,6 @@ Decompilation depends on executor support and may fail for protected/unavailable
 ]]
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 
@@ -22,8 +21,7 @@ local SERVICES = {
 }
 
 local function safe(fn, ...)
-    local args = {...}
-    local ok, value = pcall(function() return fn(table.unpack(args)) end)
+    local ok, value = pcall(fn, ...)
     if ok then return value end
     return nil, tostring(value)
 end
@@ -180,7 +178,15 @@ local content = create("Frame", {
 
 local pageNames = {"Investigate", "Full Scan", "Results", "Settings"}
 local pages, navButtons = {}, {}
-local activePage = "Investigate"
+
+local function showPage(name)
+    for pageName, frame in pairs(pages) do
+        local selected = pageName == name
+        frame.Visible = selected
+        navButtons[pageName].BackgroundColor3 = selected and Theme.accent or Theme.panel
+        navButtons[pageName].TextColor3 = selected and Color3.fromRGB(18, 19, 20) or Theme.sub
+    end
+end
 
 for _, name in ipairs(pageNames) do
     local page = create("Frame", {
@@ -197,23 +203,10 @@ for _, name in ipairs(pageNames) do
     round(b, 7)
     navButtons[name] = b
     b.MouseButton1Click:Connect(function()
-        activePage = name
-        for pageName, frame in pairs(pages) do
-            frame.Visible = pageName == name
-            navButtons[pageName].BackgroundColor3 = pageName == name and Theme.accent or Theme.panel
-            navButtons[pageName].TextColor3 = pageName == name and Color3.fromRGB(18,19,20) or Theme.sub
-        end
+        showPage(name)
     end)
 end
 
-local function showPage(name)
-    activePage = name
-    for pageName, frame in pairs(pages) do
-        frame.Visible = pageName == name
-        navButtons[pageName].BackgroundColor3 = pageName == name and Theme.accent or Theme.panel
-        navButtons[pageName].TextColor3 = pageName == name and Color3.fromRGB(18,19,20) or Theme.sub
-    end
-end
 showPage("Investigate")
 
 local statusText
