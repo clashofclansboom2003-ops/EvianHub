@@ -3369,13 +3369,13 @@ local DismemberTree = (function()
     end
     local Notifications = {}
     function Notifications.show(title, message)
-        toast("info", tostring(title) .. " · " .. tostring(message))
+        selectionToast("info", tostring(title) .. " · " .. tostring(message))
         return true
     end
     function Notifications.update(_, message)
         if message == lastNotice or os.clock() - lastNoticeAt < 1.5 then return end
         lastNotice, lastNoticeAt = message, os.clock()
-        toast("info", "Dismember Tree · " .. tostring(message))
+        selectionToast("info", "Dismember Tree · " .. tostring(message))
     end
     function Notifications.clear() end
     local function disconnectSelection()
@@ -3866,6 +3866,85 @@ local DismemberTree = (function()
         if count >= 256 then return "Stopped at the branch limit; check the remaining tree." end
         return "Character changed; stopped after " .. count .. " branch(es)."
     end
+    -- Programmatic entry point used by Auto Sawmill. It reuses the exact
+    -- existing cutting routine and returns only the pieces traced from the
+    -- selected tree's original WoodSection instances.
+    local function prepareSelected(treeModel, onComplete)
+        if job then return false, "Dismember Tree is already active." end
+        local tree, problem, class = selectedTree(treeModel)
+        if not tree then return false, problem end
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or not root or humanoid.Health <= 0 then
+            return false, "Your character is not ready."
+        end
+        local logs = workspace:FindFirstChild("LogModels")
+        if not logs then return false, "Felled trees are not loaded yet." end
+        local originals = {}
+        for _, section in ipairs(tree:GetChildren()) do
+            if section:IsA("BasePart") and section.Name == "WoodSection" then
+                originals[section] = true
+            end
+        end
+        if not next(originals) then return false, "No wood sections are loaded for that tree." end
+        local current = {character = character, humanoid = humanoid, root = root, origin = root.CFrame}
+        job = current
+        selecting = false
+        paint(true)
+        task.spawn(function()
+            local result
+            if #tree:GetChildren() >= 0 then
+                local originalCount = 0
+                for _ in pairs(originals) do originalCount += 1 end
+                if originalCount == 1 then
+                    result = "Already a single log; no dismembering needed."
+                else
+                    local ok, value = pcall(run, current, tree, class)
+                    result = ok and value or ("Dismembering failed: " .. tostring(value))
+                end
+            end
+            local success = result and (result:match("^Finished %d+ cut") or result:match("^Already a single log"))
+            local pieces, pieceError
+            if success and alive(current) then
+                pieces, pieceError = collectPieces(logs, originals, class)
+                if not pieces then
+                    success = false
+                    result = pieceError or "Could not verify all resulting logs."
+                end
+            else
+                success = false
+            end
+            local prepared = {}
+            if success then
+                local totalSections = 0
+                for _, model in ipairs(pieces) do
+                    local sectionCount = 0
+                    for _, section in ipairs(model:GetChildren()) do
+                        if section:IsA("BasePart") and section.Name == "WoodSection" then
+                            sectionCount += 1
+                        end
+                    end
+                    if sectionCount == 0 then
+                        success = false
+                        result = "A resulting log has no valid wood sections."
+                        break
+                    end
+                    totalSections += sectionCount
+                    table.insert(prepared, {model = model, sectionCount = sectionCount, class = class})
+                end
+                if success then
+                    result = result .. " Found " .. #prepared .. " log model(s) containing " .. totalSections .. " wood section(s)."
+                end
+            end
+            if job == current then finish(current, result or "Preparation stopped.", current.destroyed) end
+            if onComplete then
+                local ok, callbackError = pcall(onComplete, success, result, success and prepared or nil)
+                if not ok then warn("[EvianHub] Auto Sawmill Stage 2 callback error:", callbackError) end
+            end
+        end)
+        return true
+    end
     local function selectAt(current, position, viewport)
         if job ~= current or not selecting then return end
         local camera = workspace.CurrentCamera
@@ -3954,7 +4033,7 @@ local DismemberTree = (function()
             finish(current, "Stopped.", true)
         end
     end
-    return { start = start, cleanup = cleanup, isActive = function() return job ~= nil end }
+    return { start = start, prepareSelected = prepareSelected, stop = stop, cleanup = cleanup, isActive = function() return job ~= nil end }
 end)()
 
 Hub:On("wood_dismember_tree", function()
@@ -3970,6 +4049,7 @@ screenGui.Destroying:Connect(DismemberTree.cleanup)
 ---------------------------------------------------------------------
 local AutoSawmillStage1 = (function()
     local job, inputConn, touchConn
+    local AutoSawmillStage2
     local function notice(message, kind)
         selectionToast(kind or "info", "Auto Sawmill · " .. tostring(message))
     end
@@ -4095,7 +4175,9 @@ local AutoSawmillStage1 = (function()
             { label = "Keep selection", width = 126, primary = true, callback = function()
                 if job ~= current then return end
                 current.verified = true
-                finish(current, "Stage 1 complete. Tree and sawmill selections are saved for this session. No wood was moved.", "ok")
+                local selected = {tree = current.tree, sawmill = current.sawmill}
+                finish(current, "Stage 1 complete. Starting Stage 2 tree preparation.", "ok")
+                if AutoSawmillStage2 then AutoSawmillStage2.start(selected) end
             end },
         })
     end
@@ -4154,6 +4236,48 @@ local AutoSawmillStage1 = (function()
         if job then finish(job, "Stopped.", "warn", true) end
     end
     return {start = start, stop = stop, cleanup = cleanup, isActive = function() return job ~= nil end}
+end)()
+
+-- AUTO SAWMILL: STAGE 2 - prepare selected tree and verify resulting logs
+AutoSawmillStage2 = (function()
+    local active = false
+    local preparedLogs = nil
+    local function start(selection)
+        if active then
+            selectionToast("warn", "Auto Sawmill Stage 2 is already running.")
+            return
+        end
+        if not selection or not selection.tree or not selection.tree.model
+            or not selection.sawmill or not selection.sawmill.model then
+            selectionToast("warn", "Stage 2 cannot start: the Stage 1 selection is incomplete.")
+            return
+        end
+        if DismemberTree.isActive() or GetTree.isActive() then
+            selectionToast("warn", "Stop Get Tree or Dismember Tree before preparing the Auto Sawmill tree.")
+            return
+        end
+        active = true
+        preparedLogs = nil
+        selectionToast("info", "Stage 2 · Preparing " .. selection.tree.class .. ". Checking its wood sections...")
+        local ok, problem = DismemberTree.prepareSelected(selection.tree.model, function(success, message, logs)
+            active = false
+            if success then
+                preparedLogs = logs
+                local count, sections = #logs, 0
+                for _, item in ipairs(logs) do sections += item.sectionCount end
+                selectionToast("ok", "Stage 2 complete. " .. count .. " log model(s), " .. sections
+                    .. " wood section(s) verified. Ready for Stage 3.")
+            else
+                selectionToast("warn", "Stage 2 stopped: " .. tostring(message or "The resulting logs could not be verified."))
+            end
+        end)
+        if not ok then
+            active = false
+            selectionToast("warn", "Stage 2 could not start: " .. tostring(problem))
+        end
+    end
+    return {start = start, isActive = function() return active end,
+        getPreparedLogs = function() return preparedLogs end}
 end)()
 
 Hub:On("wood_auto_sawmill", function(enabled)
