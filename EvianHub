@@ -338,20 +338,43 @@ local toastHost = make("Frame", { AnchorPoint = V2(1, 1), Position = N(1, -14, 1
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
 
 -- Selection confirmations stay visible outside the menu, beneath the Roblox cash display.
-local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 112), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = selectionScreenGui })
-make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = selectionToastHost })
+local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 42), Size = O(340, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = selectionScreenGui })
+local activeSelectionCard
 
-local function selectionToast(kind, text)
+local function clearSelectionNotice()
+    if activeSelectionCard then activeSelectionCard:Destroy(); activeSelectionCard = nil end
+end
+
+local function selectionToast(kind, text, actions)
+    clearSelectionNotice()
     local style = { ok = { "okBg", "ok", Icons.check }, info = { "raised", "text", Icons.info }, warn = { "warnBg", "warn", Icons.warn } }
-    local s = style[kind] or style.info
-    local kids = {}
-    for _, ch in ipairs(selectionToastHost:GetChildren()) do if ch:IsA("Frame") then table.insert(kids, ch) end end
-    if #kids >= 2 then kids[1]:Destroy() end
-    local f = make("Frame", { Size = N(1, 0, 0, 38), BackgroundColor3 = "@" .. s[1], Parent = selectionToastHost })
-    corner(f, 8)
-    stroke(f, s[2], 1, 0.6)
-    lbl(f, s[3] .. "  " .. text, O(12, 0), N(1, -24, 1, 0), { TextColor3 = "@" .. s[2], TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
-    task.delay(4.5, function() if f.Parent then f:Destroy() end end)
+    local st = style[kind] or style.info
+    local card = make("Frame", { Size = O(340, actions and 132 or 54), BackgroundColor3 = "@" .. st[1], Parent = selectionToastHost })
+    activeSelectionCard = card
+    corner(card, 10)
+    stroke(card, st[2], 1, 0.35)
+    lbl(card, st[3] .. "  " .. tostring(text), O(14, 9), N(1, -28, 0, actions and 78 or 36), {
+        TextColor3 = "@" .. st[2], TextSize = 13, TextWrapped = true,
+        TextYAlignment = Enum.TextYAlignment.Center, TextTruncate = Enum.TextTruncate.None,
+    })
+    if actions then
+        local row = make("Frame", { Position = O(12, 91), Size = N(1, -24, 0, 30), BackgroundTransparency = 1, Parent = card })
+        hlist(row, 8, Enum.HorizontalAlignment.Right)
+        for _, action in ipairs(actions) do
+            local button = make("TextButton", {
+                Text = action.label, Size = O(action.width or 112, 30),
+                BackgroundColor3 = action.primary and "@accent" or "@raised",
+                TextColor3 = action.primary and "@bg" or "@text",
+                Font = F.bold, TextSize = 12, Parent = row,
+            })
+            corner(button, 7)
+            if not action.primary then stroke(button, "border") end
+            button.Activated:Connect(function()
+                if activeSelectionCard == card then clearSelectionNotice() end
+                if action.callback then action.callback() end
+            end)
+        end
+    end
 end
 
 local function toast(kind, text)
@@ -3948,7 +3971,7 @@ screenGui.Destroying:Connect(DismemberTree.cleanup)
 local AutoSawmillStage1 = (function()
     local job, inputConn, touchConn
     local function notice(message, kind)
-        toast(kind or "info", "Auto Sawmill · " .. tostring(message))
+        selectionToast(kind or "info", "Auto Sawmill · " .. tostring(message))
     end
     local function disconnectSelection()
         if inputConn then inputConn:Disconnect(); inputConn = nil end
@@ -4048,8 +4071,7 @@ local AutoSawmillStage1 = (function()
             if not tree then notice(problem, "warn"); return end
             current.tree = tree
             current.step = "sawmill"
-            selectionToast("ok", "Tree selected: " .. tree.class)
-            notice("Now tap your placed sawmill.")
+            notice("Tree selected: " .. tree.class .. ". Now select your placed sawmill.")
             return
         end
 
@@ -4063,24 +4085,19 @@ local AutoSawmillStage1 = (function()
             .. "\nIntake position: " .. tostring(mill.position)
             .. "\nIntake orientation: captured from the selected sawmill."
             .. "\n\nStage 1 only checks these selections. No wood will be moved or cut."
-        showDialog({
-            title = "Auto Sawmill · Selection verified",
-            body = message,
-            confirmLabel = "Keep selection",
-            onConfirm = function()
-                if job ~= current then return end
-                current.verified = true
-                finish(current, "Stage 1 complete. Tree and sawmill selections are saved for this session. No wood was moved.", "ok")
-            end,
-            onCancel = function()
+        selectionToast("info", "Selection verified.\n" .. message, {
+            { label = "Cancel", width = 100, callback = function()
                 if job == current then
                     finish(current, "Selection review cancelled. Nothing was moved or cut.", "warn")
                     if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
                 end
-            end,
+            end },
+            { label = "Keep selection", width = 126, primary = true, callback = function()
+                if job ~= current then return end
+                current.verified = true
+                finish(current, "Stage 1 complete. Tree and sawmill selections are saved for this session. No wood was moved.", "ok")
+            end },
         })
-        selectionToast("ok", "Sawmill selected: " .. mill.itemName)
-        notice("Both objects identified. Review the confirmation window.")
     end
     local function stop()
         if not job then return end
@@ -4110,7 +4127,7 @@ local AutoSawmillStage1 = (function()
         end
         local current = {character = character, humanoid = humanoid, root = root, step = "tree"}
         job = current
-        notice("Step 1 of 2: tap a felled tree that belongs to you.")
+        notice("Select a felled tree that belongs to you.")
         inputConn = UserInputService.InputBegan:Connect(function(input, processed)
             if processed then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
