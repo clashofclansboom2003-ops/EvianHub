@@ -4304,11 +4304,19 @@ AutoSawmillStage2 = (function()
         local itemInfo = game:GetService("ReplicatedStorage"):FindFirstChild("ClientItemInfo")
         local machineInfo
         if itemInfo then
-            for _, entry in ipairs(itemInfo:GetChildren()) do
-                local displayName = entry:FindFirstChild("ItemName")
-                if displayName and displayName:IsA("StringValue") and displayName.Value == mill.itemName then
-                    machineInfo = entry
-                    break
+            -- The placed model stores the internal item key (e.g. "Sawmill2"),
+            -- which matches the ClientItemInfo folder name, not its display label
+            -- (e.g. "Fair Sawmill").
+            machineInfo = itemInfo:FindFirstChild(mill.itemName)
+            if not machineInfo then
+                -- Fallback for game versions that store the display name instead.
+                for _, entry in ipairs(itemInfo:GetChildren()) do
+                    local displayName = entry:FindFirstChild("ItemName")
+                    if displayName and displayName:IsA("StringValue")
+                        and displayName.Value == mill.itemName then
+                        machineInfo = entry
+                        break
+                    end
                 end
             end
         end
