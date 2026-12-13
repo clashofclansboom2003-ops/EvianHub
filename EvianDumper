@@ -389,7 +389,7 @@ local function startInvestigation(category, mode, custom)
                 local nameMatch, matchedTerm = containsTerm(object.Name .. " " .. path .. " " .. class, terms)
                 local isScript = object:IsA("LocalScript") or object:IsA("ModuleScript") or object:IsA("Script")
                 local isRemote = object:IsA("RemoteEvent") or object:IsA("RemoteFunction")
-                local shouldInspectScript = isScript and (mode == "Full" or nameMatch)
+                local shouldInspectScript = isScript and (mode == "Full" or mode == "Deep" or nameMatch)
 
                 if nameMatch then
                     matchedSeen += 1
