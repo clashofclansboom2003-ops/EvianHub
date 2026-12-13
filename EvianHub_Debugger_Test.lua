@@ -1971,12 +1971,11 @@ local function buildUtilities()
 	local logConnection = logService.MessageOut:Connect(function(message, messageType)
 		if not console or console._destroyed then return end
 		local relevant = string.find(message, "[EvianHub]", 1, true) or string.find(message, "Evian Hub", 1, true)
-		if not relevant then return end
 		if messageType == Enum.MessageType.MessageError then
 			console:Error("Runtime", message, { fullMessage = message, category = "Runtime" })
-		elseif messageType == Enum.MessageType.MessageWarning then
+		elseif relevant and messageType == Enum.MessageType.MessageWarning then
 			console:Warn("Runtime", message, { category = "Runtime" })
-		else
+		elseif relevant then
 			console:Info("Runtime", message)
 		end
 	end)
