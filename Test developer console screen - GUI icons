@@ -143,6 +143,8 @@ local function styleButton(btn, name)
 	local s = BTN[name]
 	btn.BackgroundColor3, btn.TextColor3 = s.bg, s.fg
 	btn:FindFirstChildOfClass("UIStroke").Color = s.stroke
+	local actionText = btn:FindFirstChild("ActionText")
+	if actionText then actionText.TextColor3 = s.fg end
 end
 
 local function button(parent, text, size)
@@ -347,24 +349,35 @@ function DeveloperConsole:_build(parent, o)
 	local actions = new("Frame", { Parent = root, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 87),
 		Size = UDim2.new(0, 0, 0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1 })
 	list(actions, Enum.FillDirection.Horizontal, 8)
-	self.pauseBtn = button(actions, "Pause"); self.pauseBtn.LayoutOrder = 1
-	self.pauseBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.pauseBtn, 28, 0, 10, 0)
+	-- Fixed-size buttons use separate labels; UIPadding does not offset button text reliably.
+	self.pauseBtn = button(actions, "", UDim2.new(0, 72, 0, 26)); self.pauseBtn.LayoutOrder = 1
+	self.pauseBtn.Text = ""
+	self.pauseText = label({ Parent = self.pauseBtn, Name = "ActionText", Position = UDim2.new(0, 27, 0, 0),
+		Size = UDim2.new(1, -32, 1, 0), Text = "Pause", Font = Enum.Font.GothamMedium, TextSize = 11 })
 	self.pauseIcon = makeIcon(self.pauseBtn, "pause", C.text, 13, 8)
 	self.resumeIcon = makeIcon(self.pauseBtn, "play", rgb(28, 18, 0), 13, 8); self.resumeIcon.Visible = false
-	self.autoBtn = button(actions, "Auto-scroll"); self.autoBtn.LayoutOrder = 2
-	self.autoBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.autoBtn, 40, 0, 10, 0)
-	self.autoIcon = makeIcon(self.autoBtn, "down", C.muted, 13, 8)
-	self.copyBtn = button(actions, "Copy Logs"); self.copyBtn.LayoutOrder = 3
-	self.copyBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.copyBtn, 28, 0, 10, 0)
-	self.copyIcon = makeIcon(self.copyBtn, "copy", C.text, 13, 8)
-	self.clearBtn = button(actions, "Clear"); self.clearBtn.LayoutOrder = 4
-	self.clearBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.clearBtn, 28, 0, 10, 0)
-	self.clearIcon = makeIcon(self.clearBtn, "trash", C.red, 13, 8)
-	local dot = new("Frame", { Parent = self.autoBtn, Size = UDim2.new(0, 6, 0, 6), Position = UDim2.new(0, -15, 0.5, -3),
-		BackgroundColor3 = C.green }); round(dot, 3)
-	pad(self.autoBtn, 40, 0, 10, 0)
+
+	self.autoBtn = button(actions, "", UDim2.new(0, 108, 0, 26)); self.autoBtn.LayoutOrder = 2
+	self.autoBtn.Text = ""
+	self.autoIcon = makeIcon(self.autoBtn, "down", C.muted, 13, 25)
+	self.autoText = label({ Parent = self.autoBtn, Name = "ActionText", Position = UDim2.new(0, 44, 0, 0),
+		Size = UDim2.new(1, -48, 1, 0), Text = "Auto-scroll", Font = Enum.Font.GothamMedium, TextSize = 11 })
+
+	local dot = new("Frame", { Parent = self.autoBtn, Size = UDim2.new(0, 6, 0, 6),
+		Position = UDim2.new(0, 8, 0.5, -3), BackgroundColor3 = C.green }); round(dot, 3)
 	self.autoDot = dot
-	dot.Position = UDim2.new(0, 24, 0.5, -3)
+
+	self.copyBtn = button(actions, "", UDim2.new(0, 88, 0, 26)); self.copyBtn.LayoutOrder = 3
+	self.copyBtn.Text = ""
+	self.copyText = label({ Parent = self.copyBtn, Name = "ActionText", Position = UDim2.new(0, 27, 0, 0),
+		Size = UDim2.new(1, -32, 1, 0), Text = "Copy Logs", Font = Enum.Font.GothamMedium, TextSize = 11 })
+	self.copyIcon = makeIcon(self.copyBtn, "copy", C.text, 13, 8)
+
+	self.clearBtn = button(actions, "", UDim2.new(0, 66, 0, 26)); self.clearBtn.LayoutOrder = 4
+	self.clearBtn.Text = ""
+	self.clearText = label({ Parent = self.clearBtn, Name = "ActionText", Position = UDim2.new(0, 27, 0, 0),
+		Size = UDim2.new(1, -31, 1, 0), Text = "Clear", Font = Enum.Font.GothamMedium, TextSize = 11 })
+	self.clearIcon = makeIcon(self.clearBtn, "trash", C.red, 13, 8)
 
 	self.pauseBtn.Activated:Connect(function() if self.paused then self:Resume() else self:Pause() end end)
 	self.autoBtn.Activated:Connect(function() self:SetAutoScroll(not self.autoScroll) end)
@@ -613,26 +626,26 @@ function DeveloperConsole:_refresh(keepScroll)
 
 	-- Action buttons
 	if self.paused then
-		self.pauseBtn.Text = "Resume"; styleButton(self.pauseBtn, "amber"); self.pauseBtn.Font = Enum.Font.GothamBold
+		self.pauseText.Text = "Resume"; styleButton(self.pauseBtn, "amber"); self.pauseText.Font = Enum.Font.GothamBold
 		self.pauseIcon.Visible = false; self.resumeIcon.Visible = true
 	else
-		self.pauseBtn.Text = "Pause"; styleButton(self.pauseBtn, "neutral"); self.pauseBtn.Font = Enum.Font.GothamMedium
+		self.pauseText.Text = "Pause"; styleButton(self.pauseBtn, "neutral"); self.pauseText.Font = Enum.Font.GothamMedium
 		self.pauseIcon.Visible = true; self.resumeIcon.Visible = false
 	end
-	self.autoBtn.Text = "Auto-scroll"
+	self.autoText.Text = "Auto-scroll"
 	styleButton(self.autoBtn, self.paused and "disabled" or "neutral")
 	setIconColor(self.autoIcon, self.paused and C.dim or C.muted)
 	self.autoDot.Visible = self.autoScroll and not self.paused
-	self.copyBtn.Text = "Copy Logs"
+	self.copyText.Text = "Copy Logs"
 	styleButton(self.copyBtn, #vis > 0 and "neutral" or "disabled")
 	setIconColor(self.copyIcon, #vis > 0 and C.text or C.dim)	if self.confirming then
-		self.clearBtn.Text = "Clear"; styleButton(self.clearBtn, "danger")
+		self.clearText.Text = "Clear"; styleButton(self.clearBtn, "danger")
 		setIconColor(self.clearIcon, rgb(255, 255, 255))
 	elseif #self.entries > 0 then
-		self.clearBtn.Text = "Clear"; styleButton(self.clearBtn, "neutral")
+		self.clearText.Text = "Clear"; styleButton(self.clearBtn, "neutral")
 		setIconColor(self.clearIcon, rgb(239, 80, 80))
 	else
-		self.clearBtn.Text = "Clear"; styleButton(self.clearBtn, "disabled")
+		self.clearText.Text = "Clear"; styleButton(self.clearBtn, "disabled")
 		setIconColor(self.clearIcon, C.dim)
 	end
 
