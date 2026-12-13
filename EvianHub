@@ -3321,7 +3321,10 @@ local DismemberTree = (function()
     local lastNotice, lastNoticeAt = nil, 0
     local button = Hub.Controls.wood_dismember_tree and Hub.Controls.wood_dismember_tree.frame
     local function paint(on)
-        if button and button.Parent then button.Text = on and "╱  Stop Dismember" or "╱  Dismember tree" end
+        if button and button.Parent then
+            button.Text = on and (job and job.auto and "╱  Auto Sawmill active" or "╱  Stop Dismember")
+                or "╱  Dismember tree"
+        end
     end
     local Notifications = {}
     function Notifications.show(title, message)
@@ -3349,6 +3352,10 @@ local DismemberTree = (function()
     local function finish(current, message, destroyed)
         if job ~= current then return end
         disconnectSelection()
+        if current.outputConnection then
+            current.outputConnection:Disconnect()
+            current.outputConnection = nil
+        end
         job = nil
         if current.auto and Hub.Controls.wood_auto_sawmill then
             Hub.Controls.wood_auto_sawmill.set(false, true)
@@ -3960,6 +3967,7 @@ local DismemberTree = (function()
             local outputConnection = models.ChildAdded:Connect(function(candidate)
                 if started then candidates[#candidates + 1] = candidate end
             end)
+            current.outputConnection = outputConnection
             local function outputSeen()
                 for _, output in ipairs(candidates) do
                     local owner, wood = output:FindFirstChild("Owner"), output:FindFirstChild("WoodSection")
@@ -4030,6 +4038,7 @@ local DismemberTree = (function()
                 task.wait(0.1)
             end
             outputConnection:Disconnect()
+            if current.outputConnection == outputConnection then current.outputConnection = nil end
 
             if not millReady() then
                 return "Sawmill unavailable. Processed " .. totals.processed .. " log(s) before stopping."
