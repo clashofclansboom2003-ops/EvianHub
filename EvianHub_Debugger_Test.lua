@@ -28,6 +28,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
 local LocalPlayer = Players.LocalPlayer
 
 local function getGuiParent()
@@ -715,11 +716,14 @@ local function addButton(parent, spec)
 	local st = styles[spec.style or "secondary"]
 	local hasIcon = spec.icon ~= nil
 	local btn = make("TextButton", {
-		Text = spec.label, TextXAlignment = hasIcon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+		Text = hasIcon and "" or spec.label, TextXAlignment = Enum.TextXAlignment.Center,
 		Font = F.bold, TextSize = spec.textSize or 12,
 		Position = spec.pos or UDim2.new(), Size = spec.size or N(1, 0, 0, 40), BackgroundColor3 = "@" .. st.bg, TextColor3 = "@" .. st.fg, Parent = parent,
 	})
-	if hasIcon then pad(btn, 34, 0, 8, 0); drawIcon(btn, spec.icon, st.fg, 16, N(0, 10, 0.5, -8)) end
+	if hasIcon then
+		drawIcon(btn, spec.icon, st.fg, 16, N(0, 10, 0.5, -8))
+		lbl(btn, spec.label, O(34, 0), N(1, -42, 1, 0), { Font = F.bold, TextSize = spec.textSize or 12, TextColor3 = "@" .. st.fg, TextXAlignment = Enum.TextXAlignment.Left })
+	end
 	corner(btn, 8)
 	if st.stroke then stroke(btn, "border") end
 	c.frame = btn
@@ -796,16 +800,17 @@ local function addToggleButton(parent, spec) -- toggle drawn as a button (1x1 cu
 	local c = register({ id = spec.id, type = "toggle", label = spec.label })
 	local on = false
 	local hasIcon = spec.icon ~= nil
-	local btn = make("TextButton", { Text = spec.label, TextXAlignment = hasIcon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+	local btn = make("TextButton", { Text = hasIcon and "" or spec.label, TextXAlignment = Enum.TextXAlignment.Center,
 		Font = F.bold, Position = spec.pos or UDim2.new(), Size = spec.size or N(1, 0, 0, 40), BackgroundColor3 = col("raised"), Parent = parent })
-	if hasIcon then pad(btn, 34, 0, 8, 0) end
 	corner(btn, 8)
 	local st = stroke(btn, "border")
 	local icon = hasIcon and drawIcon(btn, spec.icon, "text", 16, N(0, 10, 0.5, -8)) or nil
+	local textLabel = hasIcon and lbl(btn, spec.label, O(34, 0), N(1, -42, 1, 0), { Font = F.bold, TextSize = 12, TextColor3 = "@text", TextXAlignment = Enum.TextXAlignment.Left }) or nil
 	c.frame = btn
 	local function paint()
 		tween(btn, { BackgroundColor3 = on and col("accent") or col("raised") }, 0.12)
 		btn.TextColor3 = on and col("bg") or col("text")
+		if textLabel then textLabel.TextColor3 = on and col("bg") or col("text") end
 		if icon then setDrawIconColor(icon, on and col("bg") or col("text")) end
 		st.Color = on and col("accent") or col("border")
 	end
@@ -1149,19 +1154,21 @@ local function paintTabs()
 		local active = name == Hub.CurrentPage
 		t.btn.BackgroundTransparency = active and 0 or 1
 		t.btn.BackgroundColor3 = col("raised")
-		t.btn.TextColor3 = active and col("text") or col("sub")
-		t.btn.Font = active and F.bold or F.med
+		t.label.TextColor3 = active and col("text") or col("sub")
+		t.label.Font = active and F.bold or F.med
 		t.stroke.Transparency = active and 0 or 1
 		t.stroke.Color = col("border")
 		setDrawIconColor(t.icon, active and col("text") or col("sub"))
 	end
 end
 for _, name in ipairs(PAGE_NAMES) do
-	local b = make("TextButton", { Name = "Tab_" .. name, Text = name, TextXAlignment = Enum.TextXAlignment.Left, Size = O(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = "@raised", Parent = navScroll })
-	corner(b, 7) pad(b, 34, 0, 12, 0)
+	local textWidth = math.ceil(TextService:GetTextSize(name, 14, F.bold, Vector2.new(300, 32)).X)
+	local b = make("TextButton", { Name = "Tab_" .. name, Text = "", TextXAlignment = Enum.TextXAlignment.Center, Size = O(46 + textWidth, 32), BackgroundColor3 = "@raised", Parent = navScroll })
+	corner(b, 7)
 	local st = stroke(b, "border")
 	local ic = drawIcon(b, Icons[name], "sub", 15, O(10, 9))
-	tabs[name] = { btn = b, stroke = st, icon = ic }
+	local tabLabel = lbl(b, name, O(34, 0), O(textWidth + 2, 32), { Font = F.med, TextSize = 13, TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Left })
+	tabs[name] = { btn = b, stroke = st, icon = ic, label = tabLabel, fullWidth = 46 + textWidth }
 	b.Activated:Connect(function() if tapAllowed("nav_" .. name) then navigate(name) end end)
 end
 onTheme(paintTabs)
@@ -1169,18 +1176,18 @@ onTheme(paintTabs)
 function setCompact(on)
 	Hub.Settings.compact = on
 	for name, t in pairs(tabs) do
-		t.btn.Text = on and "" or name
-		t.btn.TextSize = 13
-		t.btn.TextXAlignment = on and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-		t.btn.Size = O(0, on and 34 or 32)
+		t.label.Visible = not on
+		t.btn.Size = O(on and 34 or t.fullWidth, 32)
 		t.icon.Position = on and N(0.5, -7.5, 0.5, -7.5) or O(10, 9)
 	end
 	creatorLabel.Visible = not on
 	headerDivider.Visible = not on
 	statusText.Visible = not on
 	statusPill.Size = on and O(34, 32) or O(118, 32)
-	local sz = on and 34 or 32
-	for _, name in ipairs(PAGE_NAMES) do tabs[name].btn.Size = O(0, sz) end
+	for _, name in ipairs(PAGE_NAMES) do
+		local t = tabs[name]
+		t.btn.Size = O(on and 34 or t.fullWidth, 32)
+	end
 end
 
 local function newPage(name)
