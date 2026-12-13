@@ -365,7 +365,10 @@ local function showDialog(o)
 	corner(cancel, 7) stroke(cancel, "border")
 	local ok = make("TextButton", { Text = o.confirmLabel or "Confirm", Size = O(110, 34), BackgroundColor3 = o.danger and "@danger" or "@accent", Font = F.bold, TextColor3 = (not o.danger) and "@bg" or nil, Parent = row })
 	corner(ok, 7)
-	cancel.Activated:Connect(closeDialog)
+	cancel.Activated:Connect(function()
+		closeDialog()
+		if o.onCancel then o.onCancel() end
+	end)
 	ok.Activated:Connect(function()
 		if os.clock() - openedAt < 0.35 then return end -- accidental double-tap guard
 		closeDialog()
@@ -4037,10 +4040,10 @@ local AutoSawmillStage1 = (function()
         disconnectSelection()
         local tree = current.tree
         local message = "Tree: " .. tree.class .. " (" .. tree.sectionCount .. " wood section(s))"
-            .. "\\nSawmill: " .. mill.itemName
-            .. "\\nIntake position: " .. tostring(mill.position)
-            .. "\\nIntake orientation: captured from the selected sawmill."
-            .. "\\n\\nStage 1 only checks these selections. No wood will be moved or cut."
+            .. "\nSawmill: " .. mill.itemName
+            .. "\nIntake position: " .. tostring(mill.position)
+            .. "\nIntake orientation: captured from the selected sawmill."
+            .. "\n\nStage 1 only checks these selections. No wood will be moved or cut."
         showDialog({
             title = "Auto Sawmill · Selection verified",
             body = message,
@@ -4049,6 +4052,12 @@ local AutoSawmillStage1 = (function()
                 if job ~= current then return end
                 current.verified = true
                 finish(current, "Stage 1 complete. Tree and sawmill selections are saved for this session. No wood was moved.", "ok")
+            end,
+            onCancel = function()
+                if job == current then
+                    finish(current, "Selection review cancelled. Nothing was moved or cut.", "warn")
+                    if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
+                end
             end,
         })
         notice("Both objects identified. Review the confirmation window.")
