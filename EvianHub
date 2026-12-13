@@ -122,7 +122,7 @@ local Hub = {
 	Version = "2.4.0", Creator = "Mystic",
 	Controls = {}, Order = {}, Listeners = {}, AnyListeners = {}, State = {},
 	Activity = {}, Positions = {}, Scroll = {}, Expanded = {}, Filters = {}, Layout = { status = true, shortcuts = true, updates = true },
-	Favourites = { "vehicles_flip_car", "building_save_base" },
+	Favourites = { "wood_auto_sawmill", "vehicles_flip_car", "building_save_base" },
 	Profiles = { "Fast Grind", "Default", "Building" }, ActiveProfile = "Fast Grind",
 	FeatureStatus = { { "Wood & Milling", "ok" }, { "Base Builder", "ok" }, { "Vehicles", "ok" }, { "Player", "ok" }, { "Visuals", "ok" }, { "Automation", "ok" } },
 	Settings = {
@@ -1010,6 +1010,7 @@ local function buildWood()
 	addButton(wl, { id = "wood_view_lonecave", label = "View LoneCave", icon = Icons.eye, pos = N(0.5, 4, 1, -38), size = N(0.5, -4, 0, 38) })
 	local _, mc = card(pg, O(344, 0), O(472, 202), "Milling & Cutting Controls", "TOOLS")
 	local hw = N(0.5, -4, 0, 40)
+	addToggle(mc, { id = "wood_auto_sawmill", label = "Auto sawmill", default = true, pos = O(0, 0), size = hw })
 	addToggle(mc, { id = "wood_click_sell", label = "Click sell", default = false, pos = N(0.5, 4, 0, 0), size = hw })
 	addToggle(mc, { id = "wood_plank_lasso", label = "Plank lasso", default = false, pos = O(0, 48), size = hw })
 	addToggleButton(mc, { id = "wood_cutter_1x1", label = "1x1 cutter", icon = "✂", pos = N(0.5, 4, 0, 48), size = hw })
@@ -3320,9 +3321,7 @@ local DismemberTree = (function()
     local lastNotice, lastNoticeAt = nil, 0
     local button = Hub.Controls.wood_dismember_tree and Hub.Controls.wood_dismember_tree.frame
     local function paint(on)
-        if button and button.Parent then
-            button.Text = on and "╱  Stop Dismember" or "╱  Dismember tree"
-        end
+        if button and button.Parent then button.Text = on and "╱  Stop Dismember" or "╱  Dismember tree" end
     end
     local Notifications = {}
     function Notifications.show(title, message)
@@ -3351,6 +3350,7 @@ local DismemberTree = (function()
         if job ~= current then return end
         disconnectSelection()
         job = nil
+        
         paint(false)
         if current.humanoid and current.character == LocalPlayer.Character
             and current.axe and current.axe.Parent == current.character then
@@ -3724,7 +3724,7 @@ local DismemberTree = (function()
             end
             if not branch then
                 if blockedAny then return "No clear spot near the remaining branches; stopped after " .. count .. "." end
-                return "Finished " .. count .. " cut(s). Check the logs.", pieces
+                return "Finished " .. count .. " cut(s). Check the logs."
             end
             tree = piece
             if branch.length <= 0.05 then
@@ -3821,13 +3821,11 @@ local DismemberTree = (function()
         if current.cancelled then return "Stopped after " .. count .. " branch(es)." end
         if count >= 256 then return "Stopped at the branch limit; check the remaining tree." end
         return "Character changed; stopped after " .. count .. " branch(es)."
+    end
     local function selectAt(current, position, viewport)
         if job ~= current or not selecting then return end
         local camera = workspace.CurrentCamera
-        if not camera or not current.character then
-            notice("Your character or camera is not ready.")
-            return
-        end
+        if not camera or not current.character then notice("Your character or camera is not ready."); return end
         local ray = viewport and camera:ViewportPointToRay(position.X, position.Y)
             or camera:ScreenPointToRay(position.X, position.Y)
         local params = RaycastParams.new()
@@ -3837,20 +3835,19 @@ local DismemberTree = (function()
         local result = workspace:Raycast(ray.Origin, ray.Direction * 5000, params)
         local tree, problem, class = selectedTree(result and result.Instance)
         if not tree then notice(problem); return end
-        if not alive(current) then
-            finish(current, "Character changed; selection stopped.")
-            return
-        end
+        if not alive(current) then finish(current, "Character changed; selection stopped."); return end
         current.origin = current.root.CFrame
+        -- Keep the selection tap from reaching BTools even if its listener was
+        -- connected after the selection listener during the same input event.
         disconnectSelection()
         notice("Tree selected. Preparing to cut branches...")
         task.spawn(function()
-            local ok, resultText = pcall(run, current, tree, class)
+            local ok, result = pcall(run, current, tree, class)
             if not ok then
-                warn("Evian Dismember Tree:", resultText)
-                resultText = "Dismembering stopped; check the console for details."
+                warn("Evian Dismember Tree:", result)
+                result = "Dismembering stopped; check the console for details."
             end
-            finish(current, resultText, current.destroyed)
+            finish(current, result, current.destroyed)
         end)
     end
     local function stop()
@@ -3881,8 +3878,7 @@ local DismemberTree = (function()
         selecting = true
         paint(true)
         Notifications.clear("DismemberTree")
-        current.notice = Notifications.show("Dismember Tree",
-            "Tap your felled tree to dismember it. Tap Stop in Wood to cancel.")
+        current.notice = Notifications.show("Dismember Tree", "Tap your felled tree to dismember it. Tap Stop in Wood to cancel.")
         inputConn = UserInputService.InputBegan:Connect(function(input, processed)
             if processed then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -3914,12 +3910,7 @@ local DismemberTree = (function()
             finish(current, "Stopped.", true)
         end
     end
-    return {
-        start = start,
-        stop = stop,
-        cleanup = cleanup,
-        isActive = function() return job ~= nil end
-    }
+    return { start = start, cleanup = cleanup, isActive = function() return job ~= nil end }
 end)()
 
 Hub:On("wood_dismember_tree", function()
