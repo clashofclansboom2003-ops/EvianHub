@@ -112,6 +112,16 @@ end
 local function round(parent, r) return new("UICorner", { CornerRadius = UDim.new(0, r), Parent = parent }) end
 local function stroke(parent, color) return new("UIStroke", { Color = color or C.stroke, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = parent }) end
 local function pad(parent, l, t, r, b)
+	-- Reuse an existing UIPadding instead of stacking multiple padding objects.
+	-- Stacked padding was pushing button text into the icon area on some layouts.
+	local existing = parent:FindFirstChildOfClass("UIPadding")
+	if existing then
+		existing.PaddingLeft = UDim.new(0, l)
+		existing.PaddingTop = UDim.new(0, t)
+		existing.PaddingRight = UDim.new(0, r)
+		existing.PaddingBottom = UDim.new(0, b)
+		return existing
+	end
 	return new("UIPadding", { PaddingLeft = UDim.new(0, l), PaddingTop = UDim.new(0, t), PaddingRight = UDim.new(0, r), PaddingBottom = UDim.new(0, b), Parent = parent })
 end
 local function list(parent, dir, gap, hAlign, vAlign)
