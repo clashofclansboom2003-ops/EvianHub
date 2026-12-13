@@ -721,7 +721,7 @@ function DeveloperConsole:_makeDetails(entry, parentRow)
 	local col = button(top, "", UDim2.new(0, 88, 1, 0))
 	col.AnchorPoint = Vector2.new(1, 0); col.Position = UDim2.new(1, 0, 0, 0)
 	local collapseText = label({ Name = "ActionText", Parent = col, Position = UDim2.new(0, 27, 0, 0),
-		Size = UDim2.new(1, -31, 1, 0), Text = "Collapse", Font = Enum.Font.GothamMedium,
+		Size = UDim2.new(1, -31, 1, 0), Text = "^  Collapse", Font = Enum.Font.GothamMedium,
 		TextSize = 12, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center, ZIndex = col.ZIndex + 1 })
 	col.Activated:Connect(function() self.expanded[entry.id] = nil; self:_refresh(true) end)
@@ -783,7 +783,7 @@ function DeveloperConsole:_makeRow(entry, order)
 
 	local chev = new("TextButton", { Parent = head, AutoButtonColor = false, Position = UDim2.new(1, -36, 0.5, -13),
 		Size = UDim2.new(0, 26, 0, 26), BackgroundColor3 = expanded and rgb(44, 47, 56) or C.btn, BorderSizePixel = 0,
-		Text = "", TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 14 })
+		Text = expanded and "^" or "v", TextColor3 = C.text, Font = Enum.Font.GothamBold, TextSize = 14 })
 	round(chev, 6); stroke(chev)
 	chev.Activated:Connect(function()
 		self.expanded[entry.id] = (not expanded) or nil
