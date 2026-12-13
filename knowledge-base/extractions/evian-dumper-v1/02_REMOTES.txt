@@ -1,0 +1,6 @@
+EVIAN DUMPER - REMOTE CATALOGUE
+Game: Ugc
+
+
+RemoteEvents: 0
+RemoteFunctions: 0

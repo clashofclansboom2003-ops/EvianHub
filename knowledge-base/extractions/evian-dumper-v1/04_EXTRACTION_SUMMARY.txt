@@ -1,0 +1,24 @@
+EVIAN DUMPER V1.0
+Extraction started: 2026-12-13 08:18:44
+Game: Ugc
+Place ID: 13822889
+Executor: Delta
+
+This report contains information accessible to the client.
+Server-only scripts are not included.
+========== EXTRACTION RESULTS ==========
+Accessible descendants: 30000
+Hierarchy entries: 30000
+RemoteEvents: 0
+RemoteFunctions: 0
+Scripts discovered: 118
+Source successfully extracted: 118
+Source extraction failed: 0
+Source extraction skipped: 0
+
+========== CONFIGURATION ==========
+Maximum objects: 30000
+Maximum scripts: 500
+Batch size: 25
+
+Extraction completed: 2026-12-13 08:18:45
