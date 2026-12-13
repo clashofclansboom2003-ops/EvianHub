@@ -3894,15 +3894,13 @@ local DismemberTree = (function()
         paint(true)
         task.spawn(function()
             local result
-            if #tree:GetChildren() >= 0 then
-                local originalCount = 0
-                for _ in pairs(originals) do originalCount += 1 end
-                if originalCount == 1 then
-                    result = "Already a single log; no dismembering needed."
-                else
-                    local ok, value = pcall(run, current, tree, class)
-                    result = ok and value or ("Dismembering failed: " .. tostring(value))
-                end
+            local originalCount = 0
+            for _ in pairs(originals) do originalCount += 1 end
+            if originalCount == 1 then
+                result = "Already a single log; no dismembering needed."
+            else
+                local ok, value = pcall(run, current, tree, class)
+                result = ok and value or ("Dismembering failed: " .. tostring(value))
             end
             local success = result and (result:match("^Finished %d+ cut") or result:match("^Already a single log"))
             local pieces, pieceError
@@ -4047,9 +4045,9 @@ screenGui.Destroying:Connect(DismemberTree.cleanup)
 -- This stage is deliberately selection/inspection only. It does not cut,
 -- drag, move, or feed any wood.
 ---------------------------------------------------------------------
+local AutoSawmillStage2
 local AutoSawmillStage1 = (function()
     local job, inputConn, touchConn
-    local AutoSawmillStage2
     local function notice(message, kind)
         selectionToast(kind or "info", "Auto Sawmill · " .. tostring(message))
     end
