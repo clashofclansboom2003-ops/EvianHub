@@ -349,17 +349,17 @@ function DeveloperConsole:_build(parent, o)
 	list(actions, Enum.FillDirection.Horizontal, 8)
 	self.pauseBtn = button(actions, "Pause"); self.pauseBtn.LayoutOrder = 1
 	self.pauseBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.pauseBtn, 28, 0, 10, 0)
-	self.pauseIcon = makeIcon(self.pauseBtn, "pause", C.text, 13, 8)
-	self.resumeIcon = makeIcon(self.pauseBtn, "play", rgb(28, 18, 0), 13, 8); self.resumeIcon.Visible = false
+	self.pauseIcon = makeIcon(self.pauseBtn, "pause", C.text, 13, -20)
+	self.resumeIcon = makeIcon(self.pauseBtn, "play", rgb(28, 18, 0), 13, -20); self.resumeIcon.Visible = false
 	self.autoBtn = button(actions, "Auto-scroll"); self.autoBtn.LayoutOrder = 2
 	self.autoBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.autoBtn, 40, 0, 10, 0)
-	self.autoIcon = makeIcon(self.autoBtn, "down", C.muted, 13, 22)
+	self.autoIcon = makeIcon(self.autoBtn, "down", C.muted, 13, -16)
 	self.copyBtn = button(actions, "Copy Logs"); self.copyBtn.LayoutOrder = 3
 	self.copyBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.copyBtn, 28, 0, 10, 0)
-	self.copyIcon = makeIcon(self.copyBtn, "copy", C.text, 13, 8)
+	self.copyIcon = makeIcon(self.copyBtn, "copy", C.text, 13, -20)
 	self.clearBtn = button(actions, "Clear"); self.clearBtn.LayoutOrder = 4
 	self.clearBtn.TextXAlignment = Enum.TextXAlignment.Left; pad(self.clearBtn, 28, 0, 10, 0)
-	self.clearIcon = makeIcon(self.clearBtn, "trash", C.red, 13, 8)
+	self.clearIcon = makeIcon(self.clearBtn, "trash", C.red, 13, -20)
 	local dot = new("Frame", { Parent = self.autoBtn, Size = UDim2.new(0, 6, 0, 6), Position = UDim2.new(0, -15, 0.5, -3),
 		BackgroundColor3 = C.green }); round(dot, 3)
 	pad(self.autoBtn, 0, 0, 0, 0).PaddingLeft = UDim.new(0, 24)
