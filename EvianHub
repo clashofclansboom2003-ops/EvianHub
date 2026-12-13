@@ -3701,32 +3701,57 @@ local DismemberTree = (function()
         end
         return not part:IsDescendantOf(tree) or part.Size.Y < branch.length - 0.15
     end
-    -- Follow only the actual WoodSection objects from the selected tree.
-    -- Nearby matching logs alone are not sufficient proof of origin.
+    -- Follow the original WoodSection instances. When Roblox groups additional
+    -- sections into a model already proven to contain one of those instances,
+    -- adopt those sections into the same tracked tree rather than rejecting the
+    -- whole piece. Never discover pieces by proximity alone.
     local function collectPieces(logs, originals, class)
-        local result, seen = {}, {}
+        local result, seen, anchoredModels, discovered = {}, {}, {}, {}
         for part in pairs(originals) do
             local model = part.Parent
             if not model or not model:IsA("Model") or model.Parent ~= logs then
-                return nil, "A tree piece is still missing or unloaded."
+                return nil, "An original tree section is temporarily missing or unloaded."
             end
             local kind = model:FindFirstChild("TreeClass")
             if not ownerIsLocal(model) or not kind or not kind:IsA("StringValue") or kind.Value ~= class
                 or not model:FindFirstChild("CutEvent") then
-                return nil, "A tree piece is not ready or ownership changed."
+                return nil, "A tracked tree piece is not ready or its ownership changed."
             end
             if not seen[model] then
-                -- Never cut a model containing sections outside this selection.
-                for _, section in ipairs(model:GetChildren()) do
-                    if section:IsA("BasePart") and section.Name == "WoodSection" and not originals[section] then
-                        return nil, "Could not identify every section of a tree piece safely."
-                    end
-                end
-                seen[model] = true
+                seen[model], anchoredModels[model] = true, true
                 table.insert(result, model)
             end
         end
+        -- A proven model may contain newly replicated WoodSections after a cut.
+        -- Adopt them only from that same owner/class/CutEvent-validated model.
+        for model in pairs(anchoredModels) do
+            for _, section in ipairs(model:GetChildren()) do
+                if section:IsA("BasePart") and section.Name == "WoodSection" and not originals[section] then
+                    local id = section:FindFirstChild("ID")
+                    local parent = section:FindFirstChild("ParentID")
+                    if not id or not id:IsA("ValueBase") or type(id.Value) ~= "number"
+                        or (parent and (not parent:IsA("ValueBase") or type(parent.Value) ~= "number")) then
+                        return nil, "A newly replicated section has incomplete branch identity data."
+                    end
+                    table.insert(discovered, section)
+                end
+            end
+        end
+        for _, section in ipairs(discovered) do originals[section] = true end
         return result
+    end
+    -- Replication can briefly remove/reparent a piece between server updates.
+    -- Retry safely for longer trees instead of treating one missed frame as loss.
+    local function waitForPieces(logs, originals, class, timeout)
+        local deadline = os.clock() + (timeout or 12)
+        local lastError = "Tree pieces have not finished replicating."
+        repeat
+            local pieces, problem = collectPieces(logs, originals, class)
+            if pieces then return pieces end
+            lastError = problem or lastError
+            task.wait(0.15)
+        until os.clock() >= deadline
+        return nil, lastError
     end
     local function run(current, tree, class)
         if (Hub.State.floating_fly == true) then return "Turn Fly off before dismembering a tree." end
@@ -3753,7 +3778,7 @@ local DismemberTree = (function()
         local completedByModel, blockedByModel, tried, count = {}, {}, {}, 0
         local nextAllowedHit = 0
         while alive(current) and count < 256 do
-            local pieces, pieceError = collectPieces(logs, originals, class)
+            local pieces, pieceError = waitForPieces(logs, originals, class, 12)
             if not pieces then return pieceError .. " Stopped after " .. count .. " cut(s)." end
             if axe.Parent ~= current.character then return "Axe was unequipped; stopped after " .. count .. " cut(s)." end
             local branch, piece, completed, blocked
@@ -3849,9 +3874,9 @@ local DismemberTree = (function()
                 count += 1
                 -- Replication can reparent pieces after the section changes.
                 -- Never infer provenance from nearby models while waiting.
-                local settleAt, junctionGrace, readyPieces = os.clock() + 3, os.clock() + 0.8, nil
+                local settleAt, readyPieces, lastPieceError = os.clock() + 12, nil, nil
                 while alive(current) and os.clock() < settleAt do
-                    readyPieces = collectPieces(logs, originals, class)
+                    readyPieces, lastPieceError = collectPieces(logs, originals, class)
                     if readyPieces then
                         local split = true
                         if branch.junction then
@@ -3859,12 +3884,15 @@ local DismemberTree = (function()
                                 if child.Parent == tree then split = false; break end
                             end
                         end
-                        if split or os.clock() >= junctionGrace then break end
+                        if split then break end
                     end
-                    task.wait(0.1)
+                    task.wait(0.15)
                 end
                 if not alive(current) then break end
-                if not readyPieces then return "Could not track every tree piece safely; stopped after " .. count .. " cut(s)." end
+                if not readyPieces then
+                    return (lastPieceError or "Could not track every tree piece safely.")
+                        .. " Stopped after " .. count .. " cut(s)."
+                end
             end
         end
         if current.cancelled then return "Stopped after " .. count .. " branch(es)." end
