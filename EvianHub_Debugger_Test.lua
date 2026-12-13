@@ -239,7 +239,7 @@ local function clearChildren(f)
 end
 local function tween(inst, props, dur)
 	if not Hub.Settings.animations then
-		for k, v in pairs(props) do inst[k] = v end
+		for k, v in pairs(props) do if k == "TextSize" and (class == "TextLabel" or class == "TextButton" or class == "TextBox") and type(v) == "number" then inst.TextSize = v + 1 else inst[k] = v end end
 		return
 	end
 	local t = TweenService:Create(inst, TweenInfo.new((dur or 0.15) / Hub.Settings.animSpeed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
@@ -990,7 +990,7 @@ function setCompact(on)
 	Hub.Settings.compact = on
 	for name, t in pairs(tabs) do
 		t.btn.Text = on and Icons[name] or (Icons[name] .. "  " .. name)
-		t.btn.TextSize = on and 16 or 12
+		t.btn.TextSize = on and 17 or 13
 	end
 	creatorLabel.Visible = not on
 	headerDivider.Visible = not on
@@ -1233,7 +1233,7 @@ do
 		})
 	end
 	local function label(props)
-		local p = { BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.text,
+		local p = { BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.text,
 			TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, Text = "" }
 		for k, v in pairs(props) do if k == "TextSize" and type(v) == "number" then p[k] = v + 1 else p[k] = v end end
 		return new("TextLabel", p)
@@ -1250,7 +1250,7 @@ do
 	local function button(parent, text, size)
 		local b = new("TextButton", {
 			Parent = parent, AutoButtonColor = false, Text = text, RichText = true, Font = Enum.Font.GothamMedium,
-			TextSize = 13, BackgroundColor3 = C.btn, BorderSizePixel = 0,
+			TextSize = 12, BackgroundColor3 = C.btn, BorderSizePixel = 0,
 			Size = size or UDim2.new(0, 0, 0, 26), AutomaticSize = size and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
 		})
 		round(b, 6); stroke(b); if not size then pad(b, 10, 0, 10, 0) end
@@ -1413,7 +1413,7 @@ do
 		list(filters, Enum.FillDirection.Horizontal, 6)
 		self.filterBtns = {}
 		for i, name in ipairs(FILTERS) do
-			local b = button(filters, name); b.LayoutOrder = i; b.Font = Enum.Font.GothamMedium; b.TextSize = 11
+			local b = button(filters, name); b.LayoutOrder = i; b.Font = Enum.Font.GothamMedium; b.TextSize = 12
 			b.RichText = false
 			self.filterBtns[name] = b
 			b.Activated:Connect(function() self:SetFilter(name) end)
@@ -1981,6 +1981,9 @@ local function buildUtilities()
 		end
 	end)
 	table.insert(console.conns, logConnection)
+	screenGui.Destroying:Connect(function()
+		if console and not console._destroyed then console:Destroy() end
+	end)
 
 	-- Keep all existing Utilities options in their original order; only shift them down.
 	local contentY = 272
