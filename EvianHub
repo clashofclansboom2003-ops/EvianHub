@@ -4162,7 +4162,7 @@ local AutoSawmillStage1 = (function()
             .. "\nSawmill: " .. mill.itemName
             .. "\nIntake position: " .. tostring(mill.position)
             .. "\nIntake orientation: captured from the selected sawmill."
-            .. "\n\nStage 1 only checks these selections. No wood will be moved or cut."
+            .. "\n\nPress Start Stage 2 to prepare this tree. Multi-section trees will be dismembered using the existing axe routine; a single log is left intact. Logs will not be moved to or fed into the sawmill yet."
         selectionToast("info", "Selection verified.\n" .. message, {
             { label = "Cancel", width = 100, callback = function()
                 if job == current then
@@ -4170,7 +4170,7 @@ local AutoSawmillStage1 = (function()
                     if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
                 end
             end },
-            { label = "Keep selection", width = 126, primary = true, callback = function()
+            { label = "Start Stage 2", width = 126, primary = true, callback = function()
                 if job ~= current then return end
                 current.verified = true
                 local selected = {tree = current.tree, sawmill = current.sawmill}
