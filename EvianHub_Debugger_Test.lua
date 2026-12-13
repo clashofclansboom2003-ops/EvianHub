@@ -270,6 +270,102 @@ local function tween(inst, props, dur)
 end
 local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
 
+-- Draw icons from Roblox GUI shapes rather than special text symbols.
+-- This avoids missing-font squares on iOS and other Roblox clients.
+local function setDrawIconColor(icon, color)
+	if not icon then return end
+	for _, child in ipairs(icon:GetDescendants()) do
+		if child:IsA("Frame") and child.BackgroundTransparency < 1 then child.BackgroundColor3 = color
+		elseif child:IsA("UIStroke") then child.Color = color end
+	end
+end
+
+local function drawIcon(parent, kind, colorKey, size, position)
+	size = size or 16
+	local holder = make("Frame", { Name = "DrawnIcon_" .. tostring(kind), Size = O(size, size),
+		Position = position or UDim2.new(), BackgroundTransparency = 1, BorderSizePixel = 0,
+		Active = false, Selectable = false, ZIndex = (parent:IsA("GuiObject") and parent.ZIndex or 1) + 1, Parent = parent })
+	local scale, z = size / 16, holder.ZIndex
+	local function px(v) return math.max(1, math.floor(v * scale + 0.5)) end
+	local function line(x, y, w, h, rotation)
+		return make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundColor3 = col(colorKey or "text"),
+			BorderSizePixel = 0, Rotation = rotation or 0, Active = false, Selectable = false, ZIndex = z, Parent = holder })
+	end
+	local function ring(x, y, w, h, radius)
+		local f = make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundTransparency = 1,
+			BorderSizePixel = 0, Active = false, Selectable = false, ZIndex = z, Parent = holder })
+		corner(f, px(radius or 5)); local st = stroke(f, colorKey or "text"); st.Thickness = math.max(1, scale * 1.35)
+		return f
+	end
+	local function dot(x, y, w, h)
+		local f = make("Frame", { Position = O(px(x), px(y)), Size = O(px(w), px(h)), BackgroundColor3 = col(colorKey or "text"),
+			BorderSizePixel = 0, Active = false, Selectable = false, ZIndex = z, Parent = holder })
+		corner(f, math.max(1, px(math.min(w, h) / 2))); return f
+	end
+	if kind == "home" then
+		line(1,6,9,1.7,-38); line(7,1,9,1.7,38); line(3,7,1.8,8); line(12,7,1.8,8); line(3,13,11,1.8)
+	elseif kind == "player" or kind == "profile" then
+		ring(5,1,6,6,4); ring(2,9,12,7,6)
+	elseif kind == "eye" then
+		ring(1,3,14,10,7); dot(6,6,4,4)
+	elseif kind == "tree" then
+		line(7,9,2,6); line(3,7,10,1.8); line(4,4,8,1.8); line(6,1,4,1.8)
+	elseif kind == "building" then
+		ring(2,1,12,14,1); line(7,2,1.5,12); line(3,6,10,1.5); line(3,10,10,1.5)
+	elseif kind == "car" or kind == "cart" then
+		line(2,8,12,2); line(4,5,8,2); dot(3,11,3,3); dot(10,11,3,3)
+	elseif kind == "bolt" then
+		line(8,1,2,6); line(5,6,8,2,-35); line(6,8,2,7)
+	elseif kind == "tools" or kind == "cut" then
+		line(3,2,2,12,-42); line(11,2,2,12,42); dot(1,1,4,4); dot(11,1,4,4)
+	elseif kind == "settings" then
+		ring(3,3,10,10,6); dot(6,6,4,4); line(7,0,2,3); line(7,13,2,3); line(0,7,3,2); line(13,7,3,2)
+	elseif kind == "logo" then
+		line(7,0,2,2,45); line(7,0,2,2,-45); line(2,7,2,2,-45); line(2,7,2,2,45)
+		line(7,14,2,2,45); line(7,14,2,2,-45); line(12,7,2,2,-45); line(12,7,2,2,45)
+	elseif kind == "search" then
+		ring(1,1,10,10,6); line(10,10,6,2,45)
+	elseif kind == "activity" then
+		line(2,8,2,6); line(6,4,2,10); line(10,1,2,13); line(14,6,1.5,8)
+	elseif kind == "menu" then
+		line(2,3,12,1.8); line(2,7,12,1.8); line(2,11,12,1.8)
+	elseif kind == "minimise" then line(2,7,12,2)
+	elseif kind == "close" then line(3,7,10,1.8,45); line(3,7,10,1.8,-45)
+	elseif kind == "chevron" or kind == "down" then
+		local rot = kind == "down" and 90 or 0; line(4,3,8,1.8,45+rot); line(4,11,8,1.8,-45+rot)
+	elseif kind == "star" or kind == "starOff" then
+		line(7,1,2,14); line(1,7,14,2); line(3,3,10,2,45); line(3,11,10,2,-45)
+	elseif kind == "play" then
+		line(4,2,2,12); line(5,2,9,2,32); line(5,12,9,2,-32)
+	elseif kind == "dot" then dot(5,5,6,6)
+	elseif kind == "plane" then line(1,7,14,2,-20); line(7,4,2,8); line(1,7,6,2,35)
+	elseif kind == "check" then line(2,8,6,2,45); line(6,9,9,2,-45)
+	elseif kind == "warn" then
+		line(7,1,2,14); line(2,12,12,2); line(2,12,7,2,55); line(8,12,7,2,-55); dot(7,5,2,4)
+	elseif kind == "info" then ring(1,1,14,14,8); dot(7,4,2,2); line(7,7,2,5)
+	elseif kind == "add" then line(7,2,2,12); line(2,7,12,2)
+	elseif kind == "walk" then ring(2,2,5,7,3); ring(9,8,5,7,3)
+	elseif kind == "up" then line(7,2,2,12); line(2,6,7,2,-45); line(7,6,7,2,45)
+	elseif kind == "flip" or kind == "reset" then ring(2,2,12,12,7); line(9,1,5,2); line(12,1,2,5,45)
+	elseif kind == "save" then ring(2,1,12,14,1); line(4,2,8,2); ring(5,9,6,5,1)
+	elseif kind == "hourglass" then line(3,1,10,1.8); line(3,13,10,1.8); line(4,2,8,1.8,45); line(4,12,8,1.8,-45)
+	elseif kind == "target" then ring(1,1,14,14,8); ring(4,4,8,8,5); dot(7,7,2,2)
+	elseif kind == "terminal" then line(2,3,6,2,35); line(2,9,6,2,-35); line(9,12,5,1.8)
+	elseif kind == "shield" then line(2,3,12,2); line(2,3,2,8,-12); line(12,3,2,8,12); line(3,10,7,2,45); line(8,10,7,2,-45)
+	elseif kind == "dismember" then line(2,13,12,2,-45)
+	elseif kind == "bridge" then line(1,4,14,1.8); line(3,4,1.5,8); line(12,4,1.5,8); line(5,12,6,1.8)
+	elseif kind == "customize" then ring(1,1,6,6,1); ring(9,1,6,6,1); ring(1,9,6,6,1); ring(9,9,6,6,1)
+	elseif kind == "chat" then ring(1,2,14,10,3); line(4,11,2,3,-35)
+	elseif kind == "download" then line(7,1,2,8); line(3,7,6,2,45); line(7,7,6,2,-45); line(2,13,12,2)
+	elseif kind == "edit" then line(3,10,10,3,-45); line(2,13,4,2)
+	elseif kind == "help" then ring(1,1,14,14,8); line(6,4,5,2,-30); dot(7,10,2,2)
+	elseif kind == "phone" then ring(4,1,8,14,2); line(7,12,2,1)
+	else dot(6,6,4,4) end
+	onTheme(function() setDrawIconColor(holder, col(colorKey or "text")) end)
+	return holder
+end
+
+
 -- Single drag controller: one active pointer at a time (gesture-conflict prevention)
 local Drag = {}
 function Drag.canStart()
