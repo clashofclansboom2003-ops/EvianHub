@@ -357,6 +357,11 @@ local function selectionToast(kind, text, actions)
         TextColor3 = "@" .. st[2], TextSize = 13, TextWrapped = true,
         TextYAlignment = Enum.TextYAlignment.Center, TextTruncate = Enum.TextTruncate.None,
     })
+    if kind == "ok" and not actions then
+        task.delay(4, function()
+            if activeSelectionCard == card then clearSelectionNotice() end
+        end)
+    end
     if actions then
         local row = make("Frame", { Position = O(12, 91), Size = N(1, -24, 0, 30), BackgroundTransparency = 1, Parent = card })
         hlist(row, 8, Enum.HorizontalAlignment.Right)
