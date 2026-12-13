@@ -4274,7 +4274,13 @@ AutoSawmillStage2 = (function()
             selectionToast("warn", "Stage 2 could not start: " .. tostring(problem))
         end
     end
-    return {start = start, isActive = function() return active end,
+    local function stop()
+        if active and DismemberTree.isActive() then
+            DismemberTree.stop()
+            selectionToast("warn", "Stage 2 stopping safely...")
+        end
+    end
+    return {start = start, stop = stop, isActive = function() return active end,
         getPreparedLogs = function() return preparedLogs end}
 end)()
 
@@ -4282,6 +4288,7 @@ Hub:On("wood_auto_sawmill", function(enabled)
     if enabled then
         AutoSawmillStage1.start()
     else
+        AutoSawmillStage2.stop()
         AutoSawmillStage1.stop()
     end
 end)
