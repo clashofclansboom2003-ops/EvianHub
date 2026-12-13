@@ -2181,9 +2181,9 @@ local function buildUtilities()
 	local _, sys = card(pg, O(413, contentY + 118), O(403, 296), "System Centres")
 	local centres = {
 		{ "utilities_open_feature_status", "Feature status", Icons.shield, "openFeatureStatus" }, { "utilities_open_config_manager", "Config manager", Icons.save, "openConfig" },
-		{ "utilities_open_help_centre", "Help centre", "?", "openHelp" }, { "utilities_open_update_centre", "Update centre", "⤓", "openUpdates" },
-		{ "utilities_open_feedback_centre", "Feedback centre", "✎", "openFeedback" }, { "utilities_open_diagnostics_centre", "Diagnostics centre", "⚙", "openDiagnostics" },
-		{ "utilities_open_privacy_centre", "Privacy centre", "⛉", "openPrivacy" }, { "utilities_open_about", "Developer / About", Icons.info, "openAbout" },
+		{ "utilities_open_help_centre", "Help centre", "help", "openHelp" }, { "utilities_open_update_centre", "Update centre", "download", "openUpdates" },
+		{ "utilities_open_feedback_centre", "Feedback centre", "edit", "openFeedback" }, { "utilities_open_diagnostics_centre", "Diagnostics centre", "settings", "openDiagnostics" },
+		{ "utilities_open_privacy_centre", "Privacy centre", "shield", "openPrivacy" }, { "utilities_open_about", "Developer / About", Icons.info, "openAbout" },
 	}
 	for i, ce in ipairs(centres) do
 		local col_, row_ = (i - 1) % 2, math.floor((i - 1) / 2)
@@ -4413,7 +4413,7 @@ local DismemberTree = (function()
     local lastNotice, lastNoticeAt = nil, 0
     local button = Hub.Controls.wood_dismember_tree and Hub.Controls.wood_dismember_tree.frame
     local function paint(on)
-        if button and button.Parent then button.Text = on and "╱  Stop Dismember" or "╱  Dismember tree" end
+        if button and button.Parent then button.Text = on and "Stop Dismember" or "Dismember tree" end
     end
     local Notifications = {}
     function Notifications.show(title, message)
