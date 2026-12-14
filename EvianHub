@@ -458,8 +458,8 @@ local navigate, setCompact, setWindowVisible, applyScale, centerWindow, resetPos
 ---------------------------------------------------------------------
 -- 6. OVERLAYS: toast / dialog / popup / panel
 ---------------------------------------------------------------------
-local toastHost = make("Frame", { AnchorPoint = V2(1, 1), Position = N(1, -14, 1, -14), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
-make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
+local toastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 65), Size = O(310, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
 
 -- Selection confirmations stay visible outside the menu, beneath the Roblox cash display.
 local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 42), Size = O(340, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = selectionScreenGui })
@@ -527,6 +527,8 @@ local function selectionToast(kind, text, actions, options)
     end
 end
 
+local toastSequence = 0
+
 local function toast(kind, text)
 	local style = {
 		ok = { "okBg", "ok", "check" },
@@ -539,9 +541,12 @@ local function toast(kind, text)
 	for _, ch in ipairs(toastHost:GetChildren()) do
 		if ch:IsA("Frame") then table.insert(kids, ch) end
 	end
+	table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
 	if #kids >= 3 then kids[1]:Destroy() end
+	toastSequence += 1
 
 	local f = make("Frame", {
+		LayoutOrder = toastSequence,
 		Size = O(310, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = "@" .. s[1],
