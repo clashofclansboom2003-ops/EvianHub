@@ -542,31 +542,62 @@ local function toast(kind, text)
 	if #kids >= 3 then kids[1]:Destroy() end
 
 	local f = make("Frame", {
-		Size = N(1, 0, 0, 42),
+		Size = O(310, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = "@" .. s[1],
-		BackgroundTransparency = 1,
 		Parent = toastHost,
 	})
 	corner(f, 8)
-	local outline = stroke(f, s[2], 1, 0.5)
-	drawIcon(f, s[3], s[2], 14, O(16, 14))
+	stroke(f, s[2], 1, 0.5)
+	pad(f, 12, 12, 12, 10)
 
 	local accentBar = make("Frame", {
-		Size = N(0, 3, 1, -12),
-		Position = O(6, 6),
+		Size = N(0, 3, 1, 0),
+		Position = O(0, 0),
 		BackgroundColor3 = "@" .. s[2],
 		Parent = f,
 	})
 	corner(accentBar, 2)
 
-	lbl(f, tostring(text), O(38, 0), N(1, -46, 1, 0), {
+	local header = make("Frame", {
+		Size = N(1, -30, 0, 20),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = O(18, 10),
+		BackgroundTransparency = 1,
+		Parent = f,
+	})
+	drawIcon(header, s[3], s[2], 16, O(0, 0))
+	local titleText = kind == "ok" and "Success" or kind == "error" and "Error" or kind == "warn" and "Warning" or "Info"
+	lbl(header, titleText, O(24, 0), N(1, -24, 1, 0), {
 		TextColor3 = "@" .. s[2],
-		TextSize = 12,
-		TextWrapped = true,
-		TextTruncate = Enum.TextTruncate.None,
+		TextSize = 13,
+		Font = F.bold,
+		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 
-	-- Fade every visible part (including the GUI-drawn icon) without changing its final styling.
+	local messageLabel = lbl(f, tostring(text), O(18, 36), N(1, -30, 0, 0), {
+		TextColor3 = "@sub",
+		TextSize = 12,
+		TextWrapped = true,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	})
+
+	local progressTrack = make("Frame", {
+		AnchorPoint = V2(0, 1),
+		Position = N(0, 0, 1, 0),
+		Size = N(1, 0, 0, 3),
+		BackgroundColor3 = "@" .. s[2],
+		BackgroundTransparency = 0.75,
+		Parent = f,
+	})
+	local progressFill = make("Frame", {
+		Size = N(1, 0, 1, 0),
+		BackgroundColor3 = "@" .. s[2],
+		Parent = progressTrack,
+	})
+
+	-- Entrance animation
 	local fadeTargets = {}
 	local function prepareFade(object, property)
 		local target = object[property]
@@ -585,12 +616,19 @@ local function toast(kind, text)
 			prepareFade(descendant, "Transparency")
 		end
 	end
-
 	local fadeInInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	for _, item in ipairs(fadeTargets) do
 		TweenService:Create(item.object, fadeInInfo, { [item.property] = item.target }):Play()
 	end
 
+	-- Progress bar: shrink from 100% to 0% over 4 seconds
+	local progressTweenInfo = TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+	local progressTween = TweenService:Create(progressFill, progressTweenInfo, {
+		Size = N(0, 0, 1, 0),
+	})
+	progressTween:Play()
+
+	-- Exit animation after 4 seconds
 	task.delay(4, function()
 		if not f.Parent then return end
 		local fadeOutInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -612,6 +650,7 @@ local function toast(kind, text)
 		end
 	end)
 end
+
 function Hub:Notify(kind, text) toast(kind, text) end
 
 local function closeDialog() clearChildren(dialogLayer) end
