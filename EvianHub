@@ -831,6 +831,10 @@ local styles = {
 local function addButton(parent, spec)
 	local c = register({ id = spec.id, type = "button", label = spec.label })
 	local st = styles[spec.style or "secondary"]
+	local function baseButtonColor()
+		if spec.style == "glass" then return col(st.bg):Lerp(col("primary"), 0.10) end
+		return col(st.bg)
+	end
 	local hasIcon = spec.icon ~= nil
 	local btn = make("TextButton", {
 		Text = hasIcon and "" or spec.label, TextXAlignment = Enum.TextXAlignment.Center,
@@ -843,21 +847,30 @@ local function addButton(parent, spec)
 	end
 	corner(btn, spec.style == "glass" and 10 or 8)
 	local buttonStroke
-	if st.stroke then buttonStroke = stroke(btn, "border", 1, spec.style == "glass" and 0.38 or 0) end
+	if st.stroke then buttonStroke = stroke(btn, "border", 1, 0) end
 	if spec.style == "glass" then
-		btn.BackgroundTransparency = 0.08
+		btn.BackgroundColor3 = baseButtonColor()
+		btn.BackgroundTransparency = 0.03
+		if buttonStroke then
+			buttonStroke.Color = col("primary")
+			buttonStroke.Transparency = 0.78
+		end
+		onTheme(function()
+			btn.BackgroundColor3 = baseButtonColor()
+			if buttonStroke then buttonStroke.Color = col("primary") end
+		end)
 		btn.MouseEnter:Connect(function()
-			tween(btn, { BackgroundColor3 = col(st.bg):Lerp(col("primary"), 0.08), BackgroundTransparency = 0.02 }, 0.14)
-			if buttonStroke then tween(buttonStroke, { Transparency = 0.18 }, 0.14) end
+			tween(btn, { BackgroundColor3 = col(st.bg):Lerp(col("primary"), 0.16), BackgroundTransparency = 0.01 }, 0.14)
+			if buttonStroke then tween(buttonStroke, { Transparency = 0.66 }, 0.14) end
 		end)
 		btn.MouseLeave:Connect(function()
-			tween(btn, { BackgroundColor3 = col(st.bg), BackgroundTransparency = 0.08 }, 0.16)
-			if buttonStroke then tween(buttonStroke, { Transparency = 0.38 }, 0.16) end
+			tween(btn, { BackgroundColor3 = baseButtonColor(), BackgroundTransparency = 0.03 }, 0.16)
+			if buttonStroke then tween(buttonStroke, { Transparency = 0.78 }, 0.16) end
 		end)
 	end
 	c.frame = btn
-	btn.InputBegan:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = col(st.bg):Lerp(Color3.new(0, 0, 0), 0.12) }, 0.06) end end)
-	btn.InputEnded:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = col(st.bg) }, 0.12) end end)
+	btn.InputBegan:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = baseButtonColor():Lerp(Color3.new(0, 0, 0), 0.12) }, 0.06) end end)
+	btn.InputEnded:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = baseButtonColor() }, 0.12) end end)
 	local function go()
 		local n = Hub:Emit(spec.id)
 		Hub:Log(spec.label, spec.style == "danger" and "warn" or "ok")
@@ -2645,24 +2658,39 @@ local function buildHome()
 				Name = "QuickLaunch_" .. i, Position = O(x, 0), Size = O(264, 114),
 				BackgroundColor3 = "@panel", Text = "", Parent = parent,
 			})
-			corner(tile, 12) stroke(tile, "border", 1, 0.2)
+			corner(tile, 12)
+			local tileStroke = stroke(tile, "primary", 1, 0.86)
+			tile.BackgroundColor3 = col("panel"):Lerp(col("primary"), 0.06)
+			tile.BackgroundTransparency = 0.03
 			local iconTile = make("Frame", { Position = O(14, 14), Size = O(42, 42), BackgroundColor3 = "@raised", Parent = tile })
 			corner(iconTile, 10)
 			local iconName = c and (Icons[c.category] or "play") or "star"
 			drawIcon(iconTile, iconName, "accent", 20, N(0.5, -10, 0.5, -10))
 			lbl(tile, c and c.label or "Choose a favourite", O(68, 12), O(180, 24), { Font = F.bold, TextSize = 14 })
 			lbl(tile, c and (c.category .. " · " .. (c.type == "button" and "Action" or (Hub.State[id] and "Active" or "Ready"))) or "Add a shortcut", O(68, 38), O(180, 18), { Font = F.reg, TextSize = 12, TextColor3 = "@sub" })
-			local action = make("Frame", { Position = O(14, 74), Size = O(236, 28), BackgroundColor3 = "@raised", BackgroundTransparency = 0.08, Parent = tile })
-			corner(action, 9) stroke(action, "border", 1, 0.45)
+			local action = make("Frame", { Position = O(14, 74), Size = O(236, 28), BackgroundColor3 = "@raised", BackgroundTransparency = 0.04, Parent = tile })
+			corner(action, 9)
+			local actionStroke = stroke(action, "primary", 1, 0.86)
+			action.BackgroundColor3 = col("raised"):Lerp(col("primary"), 0.06)
+			onTheme(function()
+				tile.BackgroundColor3 = col("panel"):Lerp(col("primary"), 0.06)
+				tileStroke.Color = col("primary")
+				action.BackgroundColor3 = col("raised"):Lerp(col("primary"), 0.06)
+				actionStroke.Color = col("primary")
+			end)
 			lbl(action, c and "Open feature" or "Browse favourites", O(12, 0), O(190, 28), { Font = F.med, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left })
 			drawIcon(action, "chevron", "sub", 12, N(1, -22, 0.5, -6))
 			tile.MouseEnter:Connect(function()
-				tween(tile, { BackgroundColor3 = col("raised") }, 0.14)
-				tween(action, { BackgroundColor3 = col("raised"), BackgroundTransparency = 0.01 }, 0.14)
+				tween(tile, { BackgroundColor3 = col("panel"):Lerp(col("primary"), 0.12), BackgroundTransparency = 0.01 }, 0.14)
+				tween(tileStroke, { Transparency = 0.70 }, 0.14)
+				tween(action, { BackgroundColor3 = col("raised"):Lerp(col("primary"), 0.14), BackgroundTransparency = 0.01 }, 0.14)
+				tween(actionStroke, { Transparency = 0.70 }, 0.14)
 			end)
 			tile.MouseLeave:Connect(function()
-				tween(tile, { BackgroundColor3 = col("panel") }, 0.14)
-				tween(action, { BackgroundColor3 = col("raised"), BackgroundTransparency = 0.08 }, 0.14)
+				tween(tile, { BackgroundColor3 = col("panel"):Lerp(col("primary"), 0.06), BackgroundTransparency = 0.03 }, 0.14)
+				tween(tileStroke, { Transparency = 0.86 }, 0.14)
+				tween(action, { BackgroundColor3 = col("raised"):Lerp(col("primary"), 0.06), BackgroundTransparency = 0.04 }, 0.14)
+				tween(actionStroke, { Transparency = 0.86 }, 0.14)
 			end)
 			tile.Activated:Connect(function()
 				if not tapAllowed("short_" .. tostring(id or i)) then return end
@@ -2940,15 +2968,19 @@ local function makeFloat(key, w, h, defaultFn, onTap)
 end
 
 local function buildFloats()
-	local hubF = makeFloat("hub", 112, 48, function() return 10, 70 end, function()
+	local hubF = makeFloat("hub", 88, 29, function() return 10, 70 end, function()
 		if tapAllowed("float_hub") then setWindowVisible(not Hub.WindowVisible) end
 	end)
-	hubF.frame.BackgroundTransparency = 0.08
-	hubF.stroke.Color = col("border")
-	hubF.stroke.Transparency = 0.38
-	local menuLabel = lbl(hubF.frame, "MENU", O(0, 0), N(1, 0, 1, 0), { Font = F.bold, TextSize = 14, TextColor3 = "@text", TextXAlignment = Enum.TextXAlignment.Center })
+	local menuCorner = hubF.frame:FindFirstChildOfClass("UICorner")
+	if menuCorner then menuCorner.CornerRadius = UDim.new(0, 9) end
+	hubF.frame.BackgroundColor3 = col("raised"):Lerp(col("primary"), 0.10)
+	hubF.frame.BackgroundTransparency = 0.03
+	hubF.stroke.Color = col("primary")
+	hubF.stroke.Transparency = 0.78
+	local menuLabel = lbl(hubF.frame, "MENU", O(0, 0), N(1, 0, 1, 0), { Font = F.bold, TextSize = 13, TextColor3 = "@text", TextXAlignment = Enum.TextXAlignment.Center })
 	onTheme(function()
-		hubF.stroke.Color = col("border")
+		hubF.frame.BackgroundColor3 = col("raised"):Lerp(col("primary"), 0.10)
+		hubF.stroke.Color = col("primary")
 		menuLabel.TextColor3 = col("text")
 	end)
 	local flyToggle
