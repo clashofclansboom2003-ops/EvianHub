@@ -1218,7 +1218,7 @@ local function addListRow(parent, id, title, sub, right, onTap) -- registered ta
 	return b
 end
 
-local BRAND_IMAGE = "rbxassetid://107995176311836"
+local BRAND_IMAGE = "rbxassetid://117269156680747"
 local function addBrandImage(parent, position, size)
 	return make("ImageLabel", {
 		Position = position, Size = size,
