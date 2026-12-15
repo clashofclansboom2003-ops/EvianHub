@@ -5376,22 +5376,22 @@ local AutoSawmillStage1 = (function()
         local hit = workspace:Raycast(ray.Origin, ray.Direction * 5000, params)
         if not hit then notice("Nothing was selected. Tap the highlighted object.", "warn"); return end
 
-        if current.step == "tree" then
-            local tree, problem = findOwnedTree(hit.Instance)
-            if not tree then notice(problem, "warn"); return end
-            current.tree = tree
-            current.step = "sawmill"
-            notice("Tree selected: " .. tree.class .. ". Now select your placed sawmill.")
+        if current.step == "sawmill" then
+            local mill, problem = findSawmill(hit.Instance)
+            if not mill then notice(problem, "warn"); return end
+            current.sawmill = mill
+            current.step = "tree"
+            notice("Sawmill selected: " .. mill.itemName .. ". Now select a felled tree that belongs to you.")
             return
         end
 
-        local mill, problem = findSawmill(hit.Instance)
-        if not mill then notice(problem, "warn"); return end
-        current.sawmill = mill
+        local tree, problem = findOwnedTree(hit.Instance)
+        if not tree then notice(problem, "warn"); return end
+        current.tree = tree
         disconnectSelection()
-        local tree = current.tree
-        local message = "Tree: " .. tree.class .. " (" .. tree.sectionCount .. " wood section(s))"
-            .. "\nSawmill: " .. mill.itemName
+        local mill = current.sawmill
+        local message = "Sawmill: " .. mill.itemName
+            .. "\nTree: " .. tree.class .. " (" .. tree.sectionCount .. " wood section(s))"
             .. "\nIntake position: " .. tostring(mill.position)
             .. "\nIntake orientation: captured from the selected sawmill."
             .. "\n\nPress Start Stage 2 to prepare this tree. Multi-section trees will be dismembered using the existing axe routine; a single log is left intact. Logs will not be moved to or fed into the sawmill yet."
@@ -5437,9 +5437,9 @@ local AutoSawmillStage1 = (function()
             if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
             return
         end
-        local current = {character = character, humanoid = humanoid, root = root, step = "tree"}
+        local current = {character = character, humanoid = humanoid, root = root, step = "sawmill"}
         job = current
-        notice("Select a felled tree that belongs to you.")
+        notice("Click your placed sawmill.")
         inputConn = UserInputService.InputBegan:Connect(function(input, processed)
             if processed then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
