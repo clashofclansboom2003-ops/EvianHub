@@ -49,8 +49,8 @@ for _, name in ipairs({ "EvianHub", "EvianHubFloat", "EvianHubSelectionNotify" }
 	if old then old:Destroy() end
 end
 
-local REF_W, REF_H = 840, 518
-local Layout = { headerH = 44, navY = 48, navH = 34, contentX = 12, contentY = 92, contentW = 816, contentH = 414, gap = 12 }
+local REF_W, REF_H = 1024, 640
+local Layout = { headerH = 54, navY = 96, navH = 38, contentX = 192, contentY = 68, contentW = 816, contentH = 556, gap = 14 }
 
 local PAGE_NAMES = { "Home", "Player", "Visuals", "Wood", "Building", "Vehicles", "Automation", "Utilities", "Settings" }
 -- Central icon table (semantic names). The icons are drawn from Roblox GUI shapes, not font symbols.
@@ -71,8 +71,8 @@ local function themeFrom(base, over)
 	return t
 end
 local titanium = {
-	bg = "#111214", panel = "#1C1E21", inset = "#16181B", raised = "#2A2D32", border = "#2D3036",
-	primary = "#B6BDC8", accent = "#E5E9EF", text = "#FFFFFF", sub = "#8D94A0", dim = "#5C626C", switchOff = "#3A3E45",
+	bg = "#111214", panel = "#1B1D20", inset = "#15171A", raised = "#30343A", border = "#30343B",
+	primary = "#BEC4CE", accent = "#E7EAF0", text = "#F7F8FA", sub = "#A0A6B0", dim = "#737B86", switchOff = "#3A3E45",
 	ok = "#34D399", okBg = "#10291F", warn = "#F5B83D", warnBg = "#2E2410", danger = "#B91C1C", dangerBg = "#3F0A0A", dangerText = "#FCA5A5",
 	note = "Default preset",
 }
@@ -322,8 +322,8 @@ local function drawIcon(parent, kind, colorKey, size, position)
 	elseif kind == "settings" then
 		ring(3,3,10,10,6); dot(6,6,4,4); line(7,0,2,3); line(7,13,2,3); line(0,7,3,2); line(13,7,3,2)
 	elseif kind == "logo" then
-		line(7,0,2,2,45); line(7,0,2,2,-45); line(2,7,2,2,-45); line(2,7,2,2,45)
-		line(7,14,2,2,45); line(7,14,2,2,-45); line(12,7,2,2,-45); line(12,7,2,2,45)
+		-- A compact geometric E mark, matching the EvianHub brand direction.
+		line(2,1,13,2,-10); line(2,7,10,2,-10); line(1,13,13,2,-10); line(2,2,2,12,10)
 	elseif kind == "search" then
 		ring(1,1,10,10,6); line(10,10,6,2,45)
 	elseif kind == "activity" then
@@ -1227,42 +1227,60 @@ local function infoRow(parent, left, right, key)
 end
 
 ---------------------------------------------------------------------
--- 7b. SHELL: header, navigation, content host
+-- 7b. SHELL: premium sidebar, top bar, navigation and content host
 ---------------------------------------------------------------------
-local header = make("Frame", { Size = N(1, 0, 0, Layout.headerH), BackgroundTransparency = 1, Parent = shell })
-local logoBox = make("Frame", { Position = O(12, 6), Size = O(32, 32), BackgroundColor3 = "@raised", Parent = header })
-corner(logoBox, 8) stroke(logoBox, "border")
-drawIcon(logoBox, "logo", "accent", 18, N(0.5, -9, 0.5, -9))
-lbl(header, "Evian Hub", O(52, 0), O(70, 44), { Font = F.bold, TextSize = 12 })
-lbl(header, "v" .. Hub.Version, O(116, 0), O(50, 44), { Font = F.mono, TextSize = 11, TextColor3 = "@sub" })
-local headerDivider = make("Frame", { Position = O(166, 14), Size = O(1, 16), BackgroundColor3 = "@border", Parent = header })
-local creatorLabel = lbl(header, "Created by " .. Hub.Creator, O(178, 0), O(160, 44), { TextColor3 = "@sub" })
+local sidebar = make("Frame", { Name = "Sidebar", Size = O(176, REF_H), BackgroundColor3 = "@inset", Parent = shell })
+local sidebarDivider = make("Frame", { Position = O(175, 0), Size = O(1, REF_H), BackgroundColor3 = "@border", Parent = sidebar })
 
-local headerRight = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -12, 0, 6), Size = O(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = header })
+local brandMark = make("Frame", { Position = O(18, 12), Size = O(34, 34), BackgroundColor3 = "@raised", Parent = sidebar })
+corner(brandMark, 9) stroke(brandMark, "border", 1, 0.2)
+drawIcon(brandMark, "logo", "accent", 24, N(0.5, -12, 0.5, -12))
+lbl(sidebar, "EvianHub", O(62, 10), O(100, 24), { Font = F.bold, TextSize = 16 })
+lbl(sidebar, "LUMBER TYCOON 2", O(63, 31), O(104, 14), { Font = F.mono, TextSize = 8, TextColor3 = "@sub" })
+make("Frame", { Position = O(16, 62), Size = O(144, 1), BackgroundColor3 = "@border", Parent = sidebar })
+lbl(sidebar, "WORKSPACE", O(18, 76), O(140, 16), { Font = F.bold, TextSize = 9, TextColor3 = "@dim" })
+
+local header = make("Frame", { Position = O(176, 0), Size = N(1, -176, 0, Layout.headerH), BackgroundColor3 = "@bg", Parent = shell })
+local headerBottom = make("Frame", { Position = N(0, 0, 1, -1), Size = N(1, 0, 0, 1), BackgroundColor3 = "@border", Parent = header })
+local headerPageTitle = lbl(header, "Home", O(20, 0), O(110, Layout.headerH), { Font = F.bold, TextSize = 16 })
+local headerVersion = lbl(header, "v" .. Hub.Version, O(92, 0), O(52, Layout.headerH), { Font = F.mono, TextSize = 10, TextColor3 = "@sub" })
+local headerDivider = make("Frame", { Position = O(150, 18), Size = O(1, 18), BackgroundColor3 = "@border", Parent = header })
+local creatorLabel = lbl(header, "Created by " .. Hub.Creator, O(164, 0), O(160, Layout.headerH), { TextColor3 = "@sub", TextSize = 11 })
+
+local headerRight = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 10), Size = O(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = header })
 hlist(headerRight, 8, Enum.HorizontalAlignment.Right)
-local statusPill = make("Frame", { Size = O(118, 32), BackgroundColor3 = "@inset", Parent = headerRight })
-corner(statusPill, 8) stroke(statusPill, "border")
-local statusDot = drawIcon(statusPill, "dot", "ok", 7, O(13, 12))
+local statusPill = make("Frame", { Size = O(118, 34), BackgroundColor3 = "@inset", Parent = headerRight })
+corner(statusPill, 9) stroke(statusPill, "border", 1, 0.25)
+local statusDot = drawIcon(statusPill, "dot", "ok", 7, O(13, 13))
 local statusDotColour = "ok"
 onTheme(function() setDrawIconColor(statusDot, col(statusDotColour)) end)
-local statusText = lbl(statusPill, "Delta · 38ms", O(26, 0), N(1, -30, 1, 0), { Font = F.mono, TextSize = 12 })
+local statusText = lbl(statusPill, "Delta · 38ms", O(26, 0), N(1, -30, 1, 0), { Font = F.mono, TextSize = 11 })
 function Hub:SetStatus(env, ping, ok)
 	statusText.Text = env .. (ping and (" · " .. ping .. "ms") or "")
 	statusDotColour = ok == false and "danger" or "ok"
 	setDrawIconColor(statusDot, col(statusDotColour))
 end
 local function headerButton(iconKind, name, onTap)
-	local b = make("TextButton", { Name = name, Text = "", Size = O(32, 32), BackgroundColor3 = "@inset", Parent = headerRight })
-	corner(b, 8) stroke(b, "border")
+	local b = make("TextButton", { Name = name, Text = "", Size = O(34, 34), BackgroundColor3 = "@inset", Parent = headerRight })
+	corner(b, 9) stroke(b, "border", 1, 0.25)
 	drawIcon(b, iconKind, "sub", 16, N(0.5, -8, 0.5, -8))
 	b.Activated:Connect(function() if tapAllowed("hdr_" .. name) then onTap(b) end end)
 	return b
 end
 
-local navScroll = make("ScrollingFrame", { Position = O(Layout.contentX, Layout.navY), Size = O(Layout.contentW, Layout.navH), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = shell })
-hlist(navScroll, 4, Enum.HorizontalAlignment.Left)
-make("Frame", { Position = O(0, 86), Size = N(1, 0, 0, 1), BackgroundColor3 = "@border", Parent = shell })
+local navScroll = make("ScrollingFrame", {
+	Name = "Navigation", Position = O(10, 98), Size = N(1, -20, 1, -166),
+	CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 2,
+	BackgroundTransparency = 1, Parent = sidebar,
+})
+vlist(navScroll, 7)
 local content = make("Frame", { Position = O(Layout.contentX, Layout.contentY), Size = O(Layout.contentW, Layout.contentH), BackgroundTransparency = 1, ClipsDescendants = true, Parent = shell })
+
+local sidebarFooterLine = make("Frame", { Position = N(0, 16, 1, -58), Size = N(1, -32, 0, 1), BackgroundColor3 = "@border", Parent = sidebar })
+local footerDot = drawIcon(sidebar, "dot", "ok", 8, N(0, 20, 1, -42))
+lbl(sidebar, "Ready", O(36, REF_H - 52), O(110, 18), { Font = F.med, TextSize = 11 })
+lbl(sidebar, "EvianHub v" .. Hub.Version, O(36, REF_H - 34), O(120, 14), { Font = F.mono, TextSize = 9, TextColor3 = "@sub" })
 
 local tabs = {}
 local function paintTabs()
@@ -1272,38 +1290,34 @@ local function paintTabs()
 		t.btn.BackgroundColor3 = col("raised")
 		t.label.TextColor3 = active and col("text") or col("sub")
 		t.label.Font = active and F.bold or F.med
-		t.stroke.Transparency = active and 0 or 1
+		t.stroke.Transparency = active and 0.15 or 1
 		t.stroke.Color = col("border")
 		setDrawIconColor(t.icon, active and col("text") or col("sub"))
 	end
 end
 for _, name in ipairs(PAGE_NAMES) do
+	local b = make("TextButton", { Name = "Tab_" .. name, Text = "", TextXAlignment = Enum.TextXAlignment.Left,
+		Size = N(1, 0, 0, 38), BackgroundColor3 = "@raised", Parent = navScroll })
+	corner(b, 9)
+	local st = stroke(b, "border", 1, 0.2)
+	local ic = drawIcon(b, Icons[name], "sub", 16, O(13, 11))
 	local textWidth = math.ceil(TextService:GetTextSize(name, 14, F.bold, Vector2.new(300, 32)).X)
-	local b = make("TextButton", { Name = "Tab_" .. name, Text = "", TextXAlignment = Enum.TextXAlignment.Center, Size = O(46 + textWidth, 32), BackgroundColor3 = "@raised", Parent = navScroll })
-	corner(b, 7)
-	local st = stroke(b, "border")
-	local ic = drawIcon(b, Icons[name], "sub", 15, O(10, 9))
-	local tabLabel = lbl(b, name, O(34, 0), O(textWidth + 2, 32), { Font = F.med, TextSize = 13, TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Left })
-	tabs[name] = { btn = b, stroke = st, icon = ic, label = tabLabel, fullWidth = 46 + textWidth }
+	local tabLabel = lbl(b, name, O(43, 0), N(1, -50, 1, 0), { Font = F.med, TextSize = 13, TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Left })
+	tabs[name] = { btn = b, stroke = st, icon = ic, label = tabLabel, fullWidth = 176 }
 	b.Activated:Connect(function() if tapAllowed("nav_" .. name) then navigate(name) end end)
 end
 onTheme(paintTabs)
 
 function setCompact(on)
 	Hub.Settings.compact = on
-	for name, t in pairs(tabs) do
+	for _, t in pairs(tabs) do
 		t.label.Visible = not on
-		t.btn.Size = O(on and 34 or t.fullWidth, 32)
-		t.icon.Position = on and N(0.5, -7.5, 0.5, -7.5) or O(10, 9)
+		t.icon.Position = on and N(0.5, -8, 0.5, -8) or O(13, 11)
 	end
 	creatorLabel.Visible = not on
 	headerDivider.Visible = not on
 	statusText.Visible = not on
-	statusPill.Size = on and O(34, 32) or O(118, 32)
-	for _, name in ipairs(PAGE_NAMES) do
-		local t = tabs[name]
-		t.btn.Size = O(on and 34 or t.fullWidth, 32)
-	end
+	statusPill.Size = on and O(34, 34) or O(118, 34)
 end
 
 local function newPage(name)
@@ -2524,68 +2538,120 @@ end
 
 local function buildHome()
 	local pg = newPage("Home")
-	local head, _ = card(pg, O(0, 0), O(816, 66))
-	local ttl = make("Frame", { Position = O(14, 12), Size = O(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = head })
-	hlist(ttl, 10)
-	lbl(ttl, "Welcome back to Evian Hub", UDim2.new(), O(0, 22), { Font = F.bold, TextSize = 14, AutomaticSize = Enum.AutomaticSize.X })
-	local rdy = lbl(ttl, "LT2 READY", UDim2.new(), O(0, 20), { Font = F.mono, TextSize = 11, TextColor3 = "@ok", AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Center })
-	rdy.BackgroundTransparency = 0
-	bindTheme(rdy, "BackgroundColor3", "okBg")
-	corner(rdy, 4) pad(rdy, 6, 0)
-	lbl(head, "Lumber Tycoon 2 · Titanium Silver · Default Dashboard Layout", O(14, 38), N(1, -200, 0, 18), { TextColor3 = "@sub" })
-	addButton(head, { id = "home_customize_layout", label = "Customize layout", icon = "customize", pos = N(1, -176, 0, 14), size = O(162, 38) })
-	Hub:On("home_customize_layout", function() Hub.openCustomize() end)
 
-	local statusRow = make("Frame", { Position = O(0, 78), Size = O(816, 66), BackgroundTransparency = 1, Parent = pg })
-	homeRefs.status = statusRow
-	local function statusCard(i, title, big, small, glyph)
-		local w = 196
-		local f = make("Frame", { Position = O((i - 1) * (w + 10.67), 0), Size = O(w, 66), BackgroundColor3 = "@panel", Parent = statusRow })
-		corner(f, 10) stroke(f, "border")
-		lbl(f, title, O(12, 8), N(1, -40, 0, 14), { Font = F.med, TextSize = 10, TextColor3 = "@sub" })
-		drawIcon(f, glyph, "sub", 14, N(1, -26, 0, 7))
-		local b = lbl(f, big, O(12, 24), N(1, -20, 0, 18), { Font = F.bold, TextSize = 13 })
-		local s = lbl(f, small, O(12, 44), N(1, -20, 0, 16), { Font = F.mono, TextSize = 10, TextColor3 = "@sub", TextTruncate = Enum.TextTruncate.AtEnd })
-		return b, s
+	-- Welcome panel: the familiar EvianHub identity, presented with more
+	-- deliberate spacing and the metallic E mark used by the reference.
+	local hero = make("Frame", { Position = O(0, 0), Size = O(816, 92), BackgroundColor3 = "@panel", Parent = pg })
+	corner(hero, 14) stroke(hero, "border", 1, 0.15)
+	local heroMark = make("Frame", { Position = O(18, 14), Size = O(64, 64), BackgroundColor3 = "@raised", Parent = hero })
+	corner(heroMark, 13) stroke(heroMark, "primary", 1, 0.45)
+	drawIcon(heroMark, "logo", "accent", 42, N(0.5, -21, 0.5, -21))
+	lbl(hero, "Welcome back!", O(102, 18), O(390, 32), { Font = F.bold, TextSize = 23 })
+	lbl(hero, "Your Lumber Tycoon 2 utility hub.", O(103, 54), O(420, 20), { TextColor3 = "@sub", TextSize = 13 })
+	local ready = make("Frame", { AnchorPoint = V2(1, 0.5), Position = N(1, -18, 0.5, 0), Size = O(164, 48), BackgroundColor3 = "@inset", Parent = hero })
+	corner(ready, 11) stroke(ready, "border", 1, 0.25)
+	drawIcon(ready, "dot", "ok", 9, O(14, 12))
+	lbl(ready, "Ready", O(31, 7), O(116, 18), { Font = F.bold, TextSize = 12, TextColor3 = "@ok" })
+	lbl(ready, "EvianHub is active", O(31, 25), O(122, 14), { Font = F.reg, TextSize = 9, TextColor3 = "@sub" })
+
+	-- Quick Launch cards are driven by the existing favourites registry.
+	lbl(pg, "QUICK LAUNCH", O(2, 104), O(180, 18), { Font = F.bold, TextSize = 10, TextColor3 = "@sub" })
+	local manageFavourites = make("TextButton", { Position = N(1, -92, 0, 101), Size = O(90, 22), BackgroundTransparency = 1, Text = "Manage", TextColor3 = "@accent", TextSize = 11, Font = F.med, Parent = pg })
+	manageFavourites.Activated:Connect(function() if tapAllowed("home_manage_favourites") then Hub.openFavourites() end end)
+	local quickLaunch = make("Frame", { Position = O(0, 126), Size = O(816, 114), BackgroundTransparency = 1, Parent = pg })
+	homeRefs.shortcuts = quickLaunch
+	homeRefs.qaTag = nil
+
+	-- System status and existing quick actions occupy the main lower row.
+	local statusCard = make("Frame", { Position = O(0, 254), Size = O(478, 228), BackgroundColor3 = "@panel", Parent = pg })
+	corner(statusCard, 13) stroke(statusCard, "border", 1, 0.15)
+	drawIcon(statusCard, "activity", "accent", 18, O(18, 16))
+	lbl(statusCard, "System Status", O(46, 12), O(230, 26), { Font = F.bold, TextSize = 16 })
+	local live = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -16, 0, 13), Size = O(66, 24), BackgroundColor3 = "@okBg", Parent = statusCard })
+	corner(live, 7)
+	drawIcon(live, "dot", "ok", 7, O(9, 8))
+	lbl(live, "Live", O(22, 0), O(38, 24), { Font = F.med, TextSize = 10, TextColor3 = "@ok" })
+	make("Frame", { Position = O(16, 48), Size = O(446, 1), BackgroundColor3 = "@border", Parent = statusCard })
+
+	local function statusLine(y, title, value, valueColor)
+		lbl(statusCard, title, O(18, y), O(170, 22), { Font = F.med, TextSize = 12, TextColor3 = "@sub" })
+		local v = lbl(statusCard, value, N(1, -18, 0, y), O(250, 22), { Font = F.med, TextSize = 12, TextColor3 = valueColor or "@text", TextXAlignment = Enum.TextXAlignment.Right })
+		return v
 	end
-	statusCard(1, "ENVIRONMENT", "Delta iOS", "iPhone SE · 60 FPS", "phone")
-	homeRefs.featBig, homeRefs.featSmall = statusCard(2, "ACTIVE FEATURES", "0 Enabled", "", "activity")
-	homeRefs.profBig, homeRefs.profSmall = statusCard(3, "ACTIVE PROFILE", Hub.ActiveProfile, "Saved 12m ago", "profile")
-	statusCard(4, "HUB VERSION", "v" .. Hub.Version .. " Stable", "Created by " .. Hub.Creator, "check")
+	statusLine(58, "Client Status", "Ready", "@ok")
+	homeRefs.featBig = statusLine(91, "Active Features", "0 Enabled")
+	homeRefs.featSmall = lbl(statusCard, "", O(18, 111), O(440, 13), { Font = F.reg, TextSize = 9, TextColor3 = "@sub" })
+	homeRefs.profBig = statusLine(132, "Active Profile", Hub.ActiveProfile)
+	homeRefs.profSmall = lbl(statusCard, "Saved profile", O(18, 152), O(440, 13), { Font = F.reg, TextSize = 9, TextColor3 = "@sub" })
+	statusLine(180, "Theme", Theme.current, "@sub")
+	homeRefs.status = statusCard
 
-	local qa, qb = card(pg, O(0, 156), O(478, 258), "Quick-Access Shortcuts")
-	homeRefs.shortcuts, homeRefs.qaTag = qb, nil
-	local ru = card(pg, O(490, 156), O(326, 258), "Recent Updates", "v" .. Hub.Version)
-	homeRefs.cards = { shortcuts = qa, updates = ru }
-	lbl(ru, "•  Improved Plank lasso precision on iOS touchscreens.", O(14, 44), N(1, -28, 0, 34), { TextColor3 = "@sub", TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	lbl(ru, "•  Added screen-edge snapping for floating FLY control.", O(14, 88), N(1, -28, 0, 34), { TextColor3 = "@sub", TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	make("Frame", { Position = N(0, 14, 1, -64), Size = N(1, -28, 0, 1), BackgroundColor3 = "@border", Parent = ru })
-	lbl(ru, "Discord Community", N(0, 14, 1, -54), O(150, 18), { Font = F.bold })
-	lbl(ru, "Support & changelogs", N(0, 14, 1, -35), O(150, 16), { TextColor3 = "@sub", TextSize = 11 })
-	addButton(ru, { id = "home_join_discord", label = "Join Discord", icon = "chat", style = "primary", pos = N(1, -158, 1, -54), size = O(144, 38) })
+	local updates = make("Frame", { Position = O(490, 254), Size = O(326, 228), BackgroundColor3 = "@panel", Parent = pg })
+	corner(updates, 13) stroke(updates, "border", 1, 0.15)
+	drawIcon(updates, "bolt", "accent", 18, O(16, 16))
+	lbl(updates, "Quick Actions", O(44, 12), O(220, 26), { Font = F.bold, TextSize = 16 })
+	make("Frame", { Position = O(16, 48), Size = O(294, 1), BackgroundColor3 = "@border", Parent = updates })
+	homeRefs.cards = { shortcuts = quickLaunch, updates = updates }
+
+	addButton(updates, { id = "home_open_player", label = "Open Player", icon = "player", pos = O(16, 62), size = O(294, 42) })
+	Hub:On("home_open_player", function() navigate("Player") end)
+	addButton(updates, { id = "home_open_settings", label = "Open Settings", icon = "settings", pos = O(16, 114), size = O(294, 42) })
+	Hub:On("home_open_settings", function() navigate("Settings") end)
+	addButton(updates, { id = "home_open_about", label = "View About", icon = "info", pos = O(16, 166), size = O(294, 42) })
+	Hub:On("home_open_about", function() Hub.openAbout() end)
+
+	-- Keep recent updates and the Discord community entry visible as a
+	-- compact footer, rather than deleting existing Home content.
+	local updateBar = make("Frame", { Position = O(0, 496), Size = O(816, 60), BackgroundColor3 = "@panel", Parent = pg })
+	corner(updateBar, 11) stroke(updateBar, "border", 1, 0.2)
+	drawIcon(updateBar, "info", "sub", 17, O(16, 21))
+	lbl(updateBar, "Recent Updates", O(44, 9), O(120, 18), { Font = F.bold, TextSize = 11 })
+	lbl(updateBar, "Improved Plank lasso precision · Added screen-edge snapping for FLY.", O(44, 29), N(1, -220, 0, 18), { Font = F.reg, TextSize = 9, TextColor3 = "@sub", TextTruncate = Enum.TextTruncate.AtEnd })
+	addButton(updateBar, { id = "home_join_discord", label = "Discord", icon = "chat", style = "primary", pos = N(1, -126, 0.5, -17), size = O(110, 34), textSize = 10 })
 
 	function Hub.rebuildShortcuts()
-		local qbf = homeRefs.shortcuts
-		clearChildren(qbf)
-		for i, id in ipairs(Hub.Favourites) do
-			local c = Hub.Controls[id]
-			if c and i <= 4 then
-				local col_, row_ = (i - 1) % 2, math.floor((i - 1) / 2)
-				local on = Hub.State[id] == true
-				local t = make("TextButton", { Position = N(col_ * 0.5, col_ == 1 and 6 or 0, 0, row_ * 106), Size = N(0.5, -6, 0, 98), BackgroundColor3 = "@inset", Parent = qbf })
-				corner(t, 8) stroke(t, "border")
-				lbl(t, c.label, O(14, 28), N(1, -40, 0, 18), { Font = F.bold, TextSize = 12 })
-				lbl(t, c.category .. " · " .. (c.type == "button" and "Action" or (on and "Active" or "Off")), O(14, 48), N(1, -40, 0, 16), { TextColor3 = "@sub", TextSize = 11 })
-				local ind = c.type == "button" and "play" or (c.type == "toggle" and "dot" or "chevron")
-				local indColor = (c.type == "toggle" and on) and "ok" or "dim"
-				drawIcon(t, ind, indColor, 13, N(1, -24, 0.5, -6.5))
-				t.Activated:Connect(function()
-					if not tapAllowed("short_" .. id) then return end
-					if c.invoke then c.invoke() elseif c.set and c.type == "toggle" then c.set(not Hub.State[id], false) else navigate(c.category) end
-				end)
-			end
+		local parent = homeRefs.shortcuts
+		clearChildren(parent)
+		for i = 1, 3 do
+			local id = Hub.Favourites[i]
+			local c = id and Hub.Controls[id]
+			local x = (i - 1) * 276
+			local tile = make("TextButton", {
+				Name = "QuickLaunch_" .. i, Position = O(x, 0), Size = O(264, 114),
+				BackgroundColor3 = "@panel", Text = "", Parent = parent,
+			})
+			corner(tile, 12) stroke(tile, "border", 1, 0.2)
+			local iconTile = make("Frame", { Position = O(14, 14), Size = O(42, 42), BackgroundColor3 = "@raised", Parent = tile })
+			corner(iconTile, 10)
+			local iconName = c and (Icons[c.category] or "play") or "star"
+			drawIcon(iconTile, iconName, "accent", 20, N(0.5, -10, 0.5, -10))
+			lbl(tile, c and c.label or "Choose a favourite", O(68, 14), O(180, 20), { Font = F.bold, TextSize = 12 })
+			lbl(tile, c and (c.category .. " · " .. (c.type == "button" and "Action" or (Hub.State[id] and "Active" or "Ready"))) or "Add a shortcut", O(68, 37), O(180, 16), { Font = F.reg, TextSize = 10, TextColor3 = "@sub" })
+			local action = make("Frame", { Position = O(14, 74), Size = O(236, 28), BackgroundColor3 = "@raised", Parent = tile })
+			corner(action, 8)
+			lbl(action, c and "Open feature" or "Browse favourites", O(12, 0), O(190, 28), { Font = F.med, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left })
+			drawIcon(action, "chevron", "sub", 12, N(1, -22, 0.5, -6))
+			tile.MouseEnter:Connect(function()
+				tween(tile, { BackgroundColor3 = col("raised") }, 0.14)
+				tween(action, { BackgroundColor3 = col("accent") }, 0.14)
+			end)
+			tile.MouseLeave:Connect(function()
+				tween(tile, { BackgroundColor3 = col("panel") }, 0.14)
+				tween(action, { BackgroundColor3 = col("raised") }, 0.14)
+			end)
+			tile.Activated:Connect(function()
+				if not tapAllowed("short_" .. tostring(id or i)) then return end
+				if c then
+					if c.invoke then c.invoke()
+					elseif c.set and c.type == "toggle" then c.set(not Hub.State[id], false)
+					else navigate(c.category) end
+				else
+					Hub.openFavourites()
+				end
+			end)
 		end
 	end
+
 	function Hub.refreshHome()
 		local names, n = {}, 0
 		for _, id in ipairs(Hub.Order) do
@@ -2598,6 +2664,7 @@ local function buildHome()
 		homeRefs.featBig.Text = n .. " Enabled"
 		homeRefs.featSmall.Text = table.concat(names, ", ")
 		homeRefs.profBig.Text = Hub.ActiveProfile
+		homeRefs.rebuildProfile = nil
 		Hub.rebuildShortcuts()
 	end
 end
@@ -2800,8 +2867,8 @@ function Hub.openCustomize()
 	openPanel("customize", "Customize Home Layout", 440, 280, function(body)
 		lbl(body, "Show or hide dashboard sections.", UDim2.new(), N(1, 0, 0, 16), { TextColor3 = "@sub" })
 		addToggle(body, { id = "home_layout_status", label = "Status cards", default = Hub.Layout.status })
-		addToggle(body, { id = "home_layout_shortcuts", label = "Quick-access shortcuts", default = Hub.Layout.shortcuts })
-		addToggle(body, { id = "home_layout_updates", label = "Recent updates", default = Hub.Layout.updates })
+		addToggle(body, { id = "home_layout_shortcuts", label = "Quick Launch cards", default = Hub.Layout.shortcuts })
+		addToggle(body, { id = "home_layout_updates", label = "Quick Actions", default = Hub.Layout.updates })
 	end)
 end
 
