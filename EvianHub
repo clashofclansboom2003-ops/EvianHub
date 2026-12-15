@@ -826,6 +826,7 @@ end
 local styles = {
 	secondary = { bg = "raised", fg = "text", stroke = true }, primary = { bg = "accent", fg = "bg" },
 	danger = { bg = "danger", fg = "text" }, ghost = { bg = "inset", fg = "text", stroke = true },
+	glass = { bg = "raised", fg = "text", stroke = true },
 }
 local function addButton(parent, spec)
 	local c = register({ id = spec.id, type = "button", label = spec.label })
@@ -840,10 +841,22 @@ local function addButton(parent, spec)
 		drawIcon(btn, spec.icon, st.fg, 16, N(0, 10, 0.5, -8))
 		lbl(btn, spec.label, O(34, 0), N(1, -42, 1, 0), { Font = F.bold, TextSize = spec.textSize or 12, TextColor3 = "@" .. st.fg, TextXAlignment = Enum.TextXAlignment.Left })
 	end
-	corner(btn, 8)
-	if st.stroke then stroke(btn, "border") end
+	corner(btn, spec.style == "glass" and 10 or 8)
+	local buttonStroke
+	if st.stroke then buttonStroke = stroke(btn, "border", 1, spec.style == "glass" and 0.38 or 0) end
+	if spec.style == "glass" then
+		btn.BackgroundTransparency = 0.08
+		btn.MouseEnter:Connect(function()
+			tween(btn, { BackgroundColor3 = col(st.bg):Lerp(col("primary"), 0.08), BackgroundTransparency = 0.02 }, 0.14)
+			if buttonStroke then tween(buttonStroke, { Transparency = 0.18 }, 0.14) end
+		end)
+		btn.MouseLeave:Connect(function()
+			tween(btn, { BackgroundColor3 = col(st.bg), BackgroundTransparency = 0.08 }, 0.16)
+			if buttonStroke then tween(buttonStroke, { Transparency = 0.38 }, 0.16) end
+		end)
+	end
 	c.frame = btn
-	btn.InputBegan:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = col(st.bg):Lerp(Color3.new(0, 0, 0), 0.22) }, 0.06) end end)
+	btn.InputBegan:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = col(st.bg):Lerp(Color3.new(0, 0, 0), 0.12) }, 0.06) end end)
 	btn.InputEnded:Connect(function(i) if isPress(i) then tween(btn, { BackgroundColor3 = col(st.bg) }, 0.12) end end)
 	local function go()
 		local n = Hub:Emit(spec.id)
@@ -2561,7 +2574,7 @@ local function buildHome()
 	addBrandImage(hero, O(18, 10), O(72, 72))
 	lbl(hero, "Welcome back!", O(102, 16), O(390, 36), { Font = F.bold, TextSize = 27 })
 	lbl(hero, "Your Lumber Tycoon 2 utility hub.", O(103, 55), O(420, 22), { TextColor3 = "@sub", TextSize = 15 })
-	addButton(hero, { id = "home_customize_layout", label = "Customize layout", icon = "customize", pos = N(1, -194, 0.5, -20), size = O(176, 40), textSize = 13 })
+	addButton(hero, { id = "home_customize_layout", label = "Customize layout", icon = "customize", pos = N(1, -194, 0.5, -20), size = O(176, 40), textSize = 13 , style = "glass"})
 	Hub:On("home_customize_layout", function() Hub.openCustomize() end)
 
 	-- Quick Launch cards are driven by the existing favourites registry.
@@ -2604,11 +2617,11 @@ local function buildHome()
 	make("Frame", { Position = O(16, 48), Size = O(294, 1), BackgroundColor3 = "@border", Parent = updates })
 	homeRefs.cards = { shortcuts = quickLaunch, quickActions = updates }
 
-	addButton(updates, { id = "home_open_player", label = "Open Player", icon = "player", pos = O(16, 62), size = O(294, 42), textSize = 14 })
+	addButton(updates, { id = "home_open_player", label = "Open Player", icon = "player", pos = O(16, 62), size = O(294, 42), textSize = 14 , style = "glass"})
 	Hub:On("home_open_player", function() navigate("Player") end)
-	addButton(updates, { id = "home_open_settings", label = "Open Settings", icon = "settings", pos = O(16, 114), size = O(294, 42), textSize = 14 })
+	addButton(updates, { id = "home_open_settings", label = "Open Settings", icon = "settings", pos = O(16, 114), size = O(294, 42), textSize = 14 , style = "glass"})
 	Hub:On("home_open_settings", function() navigate("Settings") end)
-	addButton(updates, { id = "home_open_about", label = "View About", icon = "info", pos = O(16, 166), size = O(294, 42), textSize = 14 })
+	addButton(updates, { id = "home_open_about", label = "View About", icon = "info", pos = O(16, 166), size = O(294, 42), textSize = 14 , style = "glass"})
 	Hub:On("home_open_about", function() Hub.openAbout() end)
 
 	-- Keep recent updates and the Discord community entry visible as a
@@ -2618,7 +2631,7 @@ local function buildHome()
 	drawIcon(updateBar, "info", "sub", 17, O(16, 21))
 	lbl(updateBar, "Recent Updates", O(44, 8), O(140, 20), { Font = F.bold, TextSize = 13 })
 	lbl(updateBar, "Improved Plank lasso precision · Added screen-edge snapping for FLY.", O(44, 31), N(1, -220, 0, 18), { Font = F.reg, TextSize = 11, TextColor3 = "@sub", TextTruncate = Enum.TextTruncate.AtEnd })
-	addButton(updateBar, { id = "home_join_discord", label = "Discord", icon = "chat", style = "primary", pos = N(1, -126, 0.5, -17), size = O(110, 34), textSize = 12 })
+	addButton(updateBar, { id = "home_join_discord", label = "Discord", icon = "chat", style = "glass", pos = N(1, -126, 0.5, -17), size = O(110, 34), textSize = 12 })
 	homeRefs.cards.updates = updateBar
 
 	function Hub.rebuildShortcuts()
@@ -2639,17 +2652,17 @@ local function buildHome()
 			drawIcon(iconTile, iconName, "accent", 20, N(0.5, -10, 0.5, -10))
 			lbl(tile, c and c.label or "Choose a favourite", O(68, 12), O(180, 24), { Font = F.bold, TextSize = 14 })
 			lbl(tile, c and (c.category .. " · " .. (c.type == "button" and "Action" or (Hub.State[id] and "Active" or "Ready"))) or "Add a shortcut", O(68, 38), O(180, 18), { Font = F.reg, TextSize = 12, TextColor3 = "@sub" })
-			local action = make("Frame", { Position = O(14, 74), Size = O(236, 28), BackgroundColor3 = "@raised", Parent = tile })
-			corner(action, 8)
+			local action = make("Frame", { Position = O(14, 74), Size = O(236, 28), BackgroundColor3 = "@raised", BackgroundTransparency = 0.08, Parent = tile })
+			corner(action, 9) stroke(action, "border", 1, 0.45)
 			lbl(action, c and "Open feature" or "Browse favourites", O(12, 0), O(190, 28), { Font = F.med, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left })
 			drawIcon(action, "chevron", "sub", 12, N(1, -22, 0.5, -6))
 			tile.MouseEnter:Connect(function()
 				tween(tile, { BackgroundColor3 = col("raised") }, 0.14)
-				tween(action, { BackgroundColor3 = col("accent") }, 0.14)
+				tween(action, { BackgroundColor3 = col("raised"), BackgroundTransparency = 0.01 }, 0.14)
 			end)
 			tile.MouseLeave:Connect(function()
 				tween(tile, { BackgroundColor3 = col("panel") }, 0.14)
-				tween(action, { BackgroundColor3 = col("raised") }, 0.14)
+				tween(action, { BackgroundColor3 = col("raised"), BackgroundTransparency = 0.08 }, 0.14)
 			end)
 			tile.Activated:Connect(function()
 				if not tapAllowed("short_" .. tostring(id or i)) then return end
@@ -2927,11 +2940,17 @@ local function makeFloat(key, w, h, defaultFn, onTap)
 end
 
 local function buildFloats()
-	local hubF = makeFloat("hub", 99, 29, function() return 10, 70 end, function()
+	local hubF = makeFloat("hub", 112, 48, function() return 10, 70 end, function()
 		if tapAllowed("float_hub") then setWindowVisible(not Hub.WindowVisible) end
 	end)
-	addBrandImage(hubF.frame, O(4, 2), O(24, 24))
-	lbl(hubF.frame, "EVIAN HUB", O(32, 0), N(1, -38, 1, 0), { Font = F.bold, TextSize = 11, TextColor3 = "@accent" })
+	hubF.frame.BackgroundTransparency = 0.08
+	hubF.stroke.Color = col("border")
+	hubF.stroke.Transparency = 0.38
+	local menuLabel = lbl(hubF.frame, "MENU", O(0, 0), N(1, 0, 1, 0), { Font = F.bold, TextSize = 14, TextColor3 = "@text", TextXAlignment = Enum.TextXAlignment.Center })
+	onTheme(function()
+		hubF.stroke.Color = col("border")
+		menuLabel.TextColor3 = col("text")
+	end)
 	local flyToggle
 	local flyF = makeFloat("fly", 78, 29, function() return 10, 109 end, function() if flyToggle then flyToggle() end end)
 	local flyLabel = lbl(flyF.frame, "FLY", O(29, 0), N(1, -48, 1, 0), { Font = F.bold, TextSize = 11 })
