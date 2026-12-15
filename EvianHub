@@ -1243,9 +1243,9 @@ lbl(sidebar, "WORKSPACE", O(18, 76), O(140, 16), { Font = F.bold, TextSize = 9, 
 local header = make("Frame", { Position = O(176, 0), Size = N(1, -176, 0, Layout.headerH), BackgroundColor3 = "@bg", Parent = shell })
 local headerBottom = make("Frame", { Position = N(0, 0, 1, -1), Size = N(1, 0, 0, 1), BackgroundColor3 = "@border", Parent = header })
 local headerPageTitle = lbl(header, "Home", O(20, 0), O(110, Layout.headerH), { Font = F.bold, TextSize = 16 })
-local headerVersion = lbl(header, "v" .. Hub.Version, O(92, 0), O(52, Layout.headerH), { Font = F.mono, TextSize = 10, TextColor3 = "@sub" })
-local headerDivider = make("Frame", { Position = O(150, 18), Size = O(1, 18), BackgroundColor3 = "@border", Parent = header })
-local creatorLabel = lbl(header, "Created by " .. Hub.Creator, O(164, 0), O(160, Layout.headerH), { TextColor3 = "@sub", TextSize = 11 })
+local headerVersion = lbl(header, "v" .. Hub.Version, O(150, 0), O(52, Layout.headerH), { Font = F.mono, TextSize = 10, TextColor3 = "@sub" })
+local headerDivider = make("Frame", { Position = O(210, 18), Size = O(1, 18), BackgroundColor3 = "@border", Parent = header })
+local creatorLabel = lbl(header, "Created by " .. Hub.Creator, O(224, 0), O(160, Layout.headerH), { TextColor3 = "@sub", TextSize = 11 })
 
 local headerRight = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 10), Size = O(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = header })
 hlist(headerRight, 8, Enum.HorizontalAlignment.Right)
@@ -2584,7 +2584,8 @@ local function buildHome()
 	homeRefs.featSmall = lbl(statusCard, "", O(18, 111), O(440, 13), { Font = F.reg, TextSize = 9, TextColor3 = "@sub" })
 	homeRefs.profBig = statusLine(132, "Active Profile", Hub.ActiveProfile)
 	homeRefs.profSmall = lbl(statusCard, "Saved profile", O(18, 152), O(440, 13), { Font = F.reg, TextSize = 9, TextColor3 = "@sub" })
-	statusLine(180, "Theme", Theme.current, "@sub")
+	homeRefs.themeValue = statusLine(180, "Theme", Theme.current, "@sub")
+	onTheme(function() homeRefs.themeValue.Text = Theme.current end)
 	homeRefs.status = statusCard
 
 	local updates = make("Frame", { Position = O(490, 254), Size = O(326, 228), BackgroundColor3 = "@panel", Parent = pg })
