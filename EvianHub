@@ -2553,6 +2553,8 @@ local function buildHome()
 	drawIcon(ready, "dot", "ok", 9, O(14, 12))
 	lbl(ready, "Ready", O(31, 7), O(116, 18), { Font = F.bold, TextSize = 12, TextColor3 = "@ok" })
 	lbl(ready, "EvianHub is active", O(31, 25), O(122, 14), { Font = F.reg, TextSize = 9, TextColor3 = "@sub" })
+	addButton(hero, { id = "home_customize_layout", label = "Customize layout", icon = "customize", pos = N(1, -348, 0.5, -19), size = O(160, 38), textSize = 10 })
+	Hub:On("home_customize_layout", function() Hub.openCustomize() end)
 
 	-- Quick Launch cards are driven by the existing favourites registry.
 	lbl(pg, "QUICK LAUNCH", O(2, 104), O(180, 18), { Font = F.bold, TextSize = 10, TextColor3 = "@sub" })
