@@ -1301,7 +1301,6 @@ for _, name in ipairs(PAGE_NAMES) do
 	corner(b, 9)
 	local st = stroke(b, "border", 1, 0.2)
 	local ic = drawIcon(b, Icons[name], "sub", 16, O(13, 11))
-	local textWidth = math.ceil(TextService:GetTextSize(name, 14, F.bold, Vector2.new(300, 32)).X)
 	local tabLabel = lbl(b, name, O(43, 0), N(1, -50, 1, 0), { Font = F.med, TextSize = 13, TextColor3 = "@sub", TextXAlignment = Enum.TextXAlignment.Left })
 	tabs[name] = { btn = b, stroke = st, icon = ic, label = tabLabel, fullWidth = 176 }
 	b.Activated:Connect(function() if tapAllowed("nav_" .. name) then navigate(name) end end)
@@ -2576,7 +2575,7 @@ local function buildHome()
 
 	local function statusLine(y, title, value, valueColor)
 		lbl(statusCard, title, O(18, y), O(170, 22), { Font = F.med, TextSize = 12, TextColor3 = "@sub" })
-		local v = lbl(statusCard, value, N(1, -18, 0, y), O(250, 22), { Font = F.med, TextSize = 12, TextColor3 = valueColor or "@text", TextXAlignment = Enum.TextXAlignment.Right })
+		local v = lbl(statusCard, value, N(1, -18, 0, y), O(250, 22), { AnchorPoint = V2(1, 0), Font = F.med, TextSize = 12, TextColor3 = valueColor or "@text", TextXAlignment = Enum.TextXAlignment.Right })
 		return v
 	end
 	statusLine(58, "Client Status", "Ready", "@ok")
@@ -2667,7 +2666,6 @@ local function buildHome()
 		homeRefs.featBig.Text = n .. " Enabled"
 		homeRefs.featSmall.Text = table.concat(names, ", ")
 		homeRefs.profBig.Text = Hub.ActiveProfile
-		homeRefs.rebuildProfile = nil
 		Hub.rebuildShortcuts()
 	end
 end
