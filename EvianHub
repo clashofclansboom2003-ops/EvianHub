@@ -1218,6 +1218,17 @@ local function addListRow(parent, id, title, sub, right, onTap) -- registered ta
 	return b
 end
 
+local BRAND_IMAGE = "rbxassetid://107995176311836"
+local function addBrandImage(parent, position, size)
+	return make("ImageLabel", {
+		Position = position, Size = size,
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		Image = BRAND_IMAGE, ScaleType = Enum.ScaleType.Fit,
+		ImageColor3 = Color3.new(1, 1, 1),
+		Parent = parent,
+	})
+end
+
 local function infoRow(parent, left, right, key)
 	local r = make("Frame", { Size = N(1, 0, 0, 34), BackgroundColor3 = "@inset", Parent = parent })
 	corner(r, 8) stroke(r, "border")
@@ -1235,9 +1246,7 @@ make("Frame", { Position = O(0, 10), Size = O(176, REF_H - 10), BackgroundColor3
 make("Frame", { Position = O(166, 0), Size = O(10, 10), BackgroundColor3 = "@inset", Parent = sidebar })
 local sidebarDivider = make("Frame", { Position = O(175, 0), Size = O(1, REF_H), BackgroundColor3 = "@border", Parent = sidebar })
 
-local brandMark = make("Frame", { Position = O(18, 12), Size = O(36, 36), BackgroundColor3 = "@raised", Parent = sidebar })
-corner(brandMark, 9) stroke(brandMark, "border", 1, 0.2)
-drawIcon(brandMark, "logo", "accent", 28, N(0.5, -14, 0.5, -14))
+addBrandImage(sidebar, O(18, 12), O(36, 36))
 lbl(sidebar, "EvianHub", O(64, 9), O(104, 26), { Font = F.bold, TextSize = 18 })
 lbl(sidebar, "LUMBER TYCOON 2", O(65, 33), O(104, 14), { Font = F.mono, TextSize = 9, TextColor3 = "@sub" })
 make("Frame", { Position = O(16, 62), Size = O(144, 1), BackgroundColor3 = "@border", Parent = sidebar })
@@ -2549,9 +2558,7 @@ local function buildHome()
 	-- deliberate spacing and the metallic E mark used by the reference.
 	local hero = make("Frame", { Position = O(0, 0), Size = O(816, 92), BackgroundColor3 = "@panel", Parent = pg })
 	corner(hero, 14) stroke(hero, "border", 1, 0.15)
-	local heroMark = make("Frame", { Position = O(18, 14), Size = O(64, 64), BackgroundColor3 = "@raised", Parent = hero })
-	corner(heroMark, 13) stroke(heroMark, "primary", 1, 0.45)
-	drawIcon(heroMark, "logo", "accent", 46, N(0.5, -23, 0.5, -23))
+	addBrandImage(hero, O(18, 14), O(64, 64))
 	lbl(hero, "Welcome back!", O(102, 16), O(390, 36), { Font = F.bold, TextSize = 27 })
 	lbl(hero, "Your Lumber Tycoon 2 utility hub.", O(103, 55), O(420, 22), { TextColor3 = "@sub", TextSize = 15 })
 	addButton(hero, { id = "home_customize_layout", label = "Customize layout", icon = "customize", pos = N(1, -194, 0.5, -20), size = O(176, 40), textSize = 13 })
@@ -2923,8 +2930,8 @@ local function buildFloats()
 	local hubF = makeFloat("hub", 99, 29, function() return 10, 70 end, function()
 		if tapAllowed("float_hub") then setWindowVisible(not Hub.WindowVisible) end
 	end)
-	drawIcon(hubF.frame, "logo", "accent", 13, O(10, 8))
-	lbl(hubF.frame, "EVIAN HUB", O(28, 0), N(1, -34, 1, 0), { Font = F.bold, TextSize = 11, TextColor3 = "@accent" })
+	addBrandImage(hubF.frame, O(6, 4), O(21, 21))
+	lbl(hubF.frame, "EVIAN HUB", O(32, 0), N(1, -38, 1, 0), { Font = F.bold, TextSize = 11, TextColor3 = "@accent" })
 	local flyToggle
 	local flyF = makeFloat("fly", 78, 29, function() return 10, 109 end, function() if flyToggle then flyToggle() end end)
 	local flyLabel = lbl(flyF.frame, "FLY", O(29, 0), N(1, -48, 1, 0), { Font = F.bold, TextSize = 11 })
