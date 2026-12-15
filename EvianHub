@@ -2930,7 +2930,7 @@ local function buildFloats()
 	local hubF = makeFloat("hub", 99, 29, function() return 10, 70 end, function()
 		if tapAllowed("float_hub") then setWindowVisible(not Hub.WindowVisible) end
 	end)
-	addBrandImage(hubF.frame, O(3, 1), O(27, 27))
+	addBrandImage(hubF.frame, O(4, 2), O(24, 24))
 	lbl(hubF.frame, "EVIAN HUB", O(32, 0), N(1, -38, 1, 0), { Font = F.bold, TextSize = 11, TextColor3 = "@accent" })
 	local flyToggle
 	local flyF = makeFloat("fly", 78, 29, function() return 10, 109 end, function() if flyToggle then flyToggle() end end)
