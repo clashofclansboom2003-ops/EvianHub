@@ -1341,6 +1341,7 @@ function navigate(name)
 	pg.Position = O(0, 8)
 	tween(pg, { Position = O(0, 0) }, 0.18)
 	Hub.CurrentPage = name
+	headerPageTitle.Text = name
 	paintTabs()
 	Hub:Emit("navigation_changed", name)
 end
@@ -2591,7 +2592,7 @@ local function buildHome()
 	drawIcon(updates, "bolt", "accent", 18, O(16, 16))
 	lbl(updates, "Quick Actions", O(44, 12), O(220, 26), { Font = F.bold, TextSize = 16 })
 	make("Frame", { Position = O(16, 48), Size = O(294, 1), BackgroundColor3 = "@border", Parent = updates })
-	homeRefs.cards = { shortcuts = quickLaunch, updates = updates }
+	homeRefs.cards = { shortcuts = quickLaunch, quickActions = updates }
 
 	addButton(updates, { id = "home_open_player", label = "Open Player", icon = "player", pos = O(16, 62), size = O(294, 42) })
 	Hub:On("home_open_player", function() navigate("Player") end)
@@ -2608,6 +2609,7 @@ local function buildHome()
 	lbl(updateBar, "Recent Updates", O(44, 9), O(120, 18), { Font = F.bold, TextSize = 11 })
 	lbl(updateBar, "Improved Plank lasso precision · Added screen-edge snapping for FLY.", O(44, 29), N(1, -220, 0, 18), { Font = F.reg, TextSize = 9, TextColor3 = "@sub", TextTruncate = Enum.TextTruncate.AtEnd })
 	addButton(updateBar, { id = "home_join_discord", label = "Discord", icon = "chat", style = "primary", pos = N(1, -126, 0.5, -17), size = O(110, 34), textSize = 10 })
+	homeRefs.cards.updates = updateBar
 
 	function Hub.rebuildShortcuts()
 		local parent = homeRefs.shortcuts
@@ -2868,7 +2870,7 @@ function Hub.openCustomize()
 		lbl(body, "Show or hide dashboard sections.", UDim2.new(), N(1, 0, 0, 16), { TextColor3 = "@sub" })
 		addToggle(body, { id = "home_layout_status", label = "Status cards", default = Hub.Layout.status })
 		addToggle(body, { id = "home_layout_shortcuts", label = "Quick Launch cards", default = Hub.Layout.shortcuts })
-		addToggle(body, { id = "home_layout_updates", label = "Quick Actions", default = Hub.Layout.updates })
+		addToggle(body, { id = "home_layout_updates", label = "Recent Updates", default = Hub.Layout.updates })
 	end)
 end
 
