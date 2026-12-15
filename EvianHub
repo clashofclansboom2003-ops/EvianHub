@@ -5337,7 +5337,7 @@ local AutoSawmillStage1 = (function()
         while ancestor and ancestor ~= playerModels do
             if ancestor:IsA("Model") and ancestor:IsDescendantOf(playerModels) then
                 local itemName = ancestor:FindFirstChild("ItemName")
-                local intake = ancestor:FindFirstChild("Particles")
+                local intake = ancestor:FindFirstChild("Particles", true)
                 if itemName and itemName:IsA("StringValue")
                     and itemName.Value:match("^Sawmill")
                     and intake and intake:IsA("BasePart") then
@@ -5491,7 +5491,7 @@ AutoSawmillStage2 = (function()
             return
         end
 
-        local settings = model:FindFirstChild("Settings")
+        local settings = model:FindFirstChild("Settings", true)
         local dimX = settings and settings:FindFirstChild("DimX")
         local dimY = settings and settings:FindFirstChild("DimZ")
         local xSize = dimX and tonumber(dimX.Value)
