@@ -146,17 +146,11 @@ local Hub = {
 }
 
 function Hub:On(id, fn)
-	assert(type(id) == "string" and id ~= "", "listener needs a control id")
-	assert(type(fn) == "function", "listener callback must be a function")
 	self.Listeners[id] = self.Listeners[id] or {}
-	local listeners = self.Listeners[id]
-	table.insert(listeners, fn)
-	local connected = true
+	table.insert(self.Listeners[id], fn)
 	local function disconnect()
-		if not connected then return end
-		connected = false
-		for i, registered in ipairs(listeners) do
-			if registered == fn then table.remove(listeners, i) break end
+		for i, f in ipairs(self.Listeners[id]) do
+			if f == fn then table.remove(self.Listeners[id], i) break end
 		end
 	end
 	if activePanelListenerScope then
@@ -164,32 +158,15 @@ function Hub:On(id, fn)
 	end
 	return disconnect
 end
-function Hub:OnAny(fn)
-	assert(type(fn) == "function", "global listener callback must be a function")
-	table.insert(self.AnyListeners, fn)
-	local connected = true
-	return function()
-		if not connected then return end
-		connected = false
-		for i, registered in ipairs(self.AnyListeners) do
-			if registered == fn then table.remove(self.AnyListeners, i) break end
-		end
-	end
-end
+function Hub:OnAny(fn) table.insert(self.AnyListeners, fn) end
 function Hub:Emit(id, ...)
 	local n = 0
-	-- Use snapshots so listeners can safely add/remove callbacks while an event is running.
-	local listeners = table.clone(self.Listeners[id] or {})
-	local anyListeners = table.clone(self.AnyListeners)
-	for _, fn in ipairs(listeners) do
+	for _, fn in ipairs(self.Listeners[id] or {}) do
 		n = n + 1
 		local ok, err = pcall(fn, ...)
 		if not ok then warn("[EvianHub] callback error (" .. id .. "): " .. tostring(err)) end
 	end
-	for _, fn in ipairs(anyListeners) do
-		local ok, err = pcall(fn, id, ...)
-		if not ok then warn("[EvianHub] global callback error (" .. id .. "): " .. tostring(err)) end
-	end
+	for _, fn in ipairs(self.AnyListeners) do pcall(fn, id, ...) end
 	return n
 end
 function Hub:Log(text, kind)
@@ -481,8 +458,8 @@ local navigate, setCompact, setWindowVisible, applyScale, centerWindow, resetPos
 ---------------------------------------------------------------------
 -- 6. OVERLAYS: toast / dialog / popup / panel
 ---------------------------------------------------------------------
-local toastHost = make("Frame", { AnchorPoint = V2(1, 1), Position = N(1, -14, 1, -14), Size = O(300, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
-make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
+local toastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 65), Size = O(310, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = toastLayer })
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right, Parent = toastHost })
 
 -- Selection confirmations stay visible outside the menu, beneath the Roblox cash display.
 local selectionToastHost = make("Frame", { AnchorPoint = V2(1, 0), Position = N(1, -14, 0, 42), Size = O(340, 10), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = selectionScreenGui })
@@ -550,19 +527,135 @@ local function selectionToast(kind, text, actions, options)
     end
 end
 
+local toastSequence = 0
+
 local function toast(kind, text)
-	local style = { ok = { "okBg", "ok", "check" }, info = { "raised", "text", "info" }, error = { "dangerBg", "dangerText", "warn" }, warn = { "warnBg", "warn", "warn" } }
+	local style = {
+		ok = { "okBg", "ok", "check" },
+		info = { "raised", "text", "info" },
+		error = { "dangerBg", "dangerText", "warn" },
+		warn = { "warnBg", "warn", "warn" },
+	}
 	local s = style[kind] or style.info
 	local kids = {}
-	for _, ch in ipairs(toastHost:GetChildren()) do if ch:IsA("Frame") then table.insert(kids, ch) end end
+	for _, ch in ipairs(toastHost:GetChildren()) do
+		if ch:IsA("Frame") then table.insert(kids, ch) end
+	end
+	table.sort(kids, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
 	if #kids >= 3 then kids[1]:Destroy() end
-	local f = make("Frame", { Size = N(1, 0, 0, 36), BackgroundColor3 = "@" .. s[1], Parent = toastHost })
+	toastSequence += 1
+
+	local f = make("Frame", {
+		LayoutOrder = toastSequence,
+		Size = O(310, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = "@" .. s[1],
+		Parent = toastHost,
+	})
 	corner(f, 8)
-	stroke(f, s[2], 1, 0.6)
-	drawIcon(f, s[3], s[2], 14, O(10, 11))
-	lbl(f, text, O(32, 0), N(1, -40, 1, 0), { TextColor3 = "@" .. s[2], TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
-	task.delay(4, function() if f.Parent then f:Destroy() end end)
+	stroke(f, s[2], 1, 0.5)
+	pad(f, 12, 12, 12, 10)
+
+	local accentBar = make("Frame", {
+		Size = N(0, 3, 1, 0),
+		Position = O(0, 0),
+		BackgroundColor3 = "@" .. s[2],
+		Parent = f,
+	})
+	corner(accentBar, 2)
+
+	local header = make("Frame", {
+		Size = N(1, -30, 0, 20),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = O(18, 10),
+		BackgroundTransparency = 1,
+		Parent = f,
+	})
+	drawIcon(header, s[3], s[2], 16, O(0, 0))
+	local titleText = kind == "ok" and "Success" or kind == "error" and "Error" or kind == "warn" and "Warning" or "Info"
+	lbl(header, titleText, O(24, 0), N(1, -24, 1, 0), {
+		TextColor3 = "@" .. s[2],
+		TextSize = 13,
+		Font = F.bold,
+		AutomaticSize = Enum.AutomaticSize.Y,
+	})
+
+	local messageLabel = lbl(f, tostring(text), O(18, 36), N(1, -30, 0, 0), {
+		TextColor3 = "@sub",
+		TextSize = 12,
+		TextWrapped = true,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	})
+
+	local progressTrack = make("Frame", {
+		AnchorPoint = V2(0, 1),
+		Position = N(0, 0, 1, 0),
+		Size = N(1, 0, 0, 3),
+		BackgroundColor3 = "@" .. s[2],
+		BackgroundTransparency = 0.75,
+		Parent = f,
+	})
+	local progressFill = make("Frame", {
+		Size = N(1, 0, 1, 0),
+		BackgroundColor3 = "@" .. s[2],
+		Parent = progressTrack,
+	})
+
+	-- Entrance animation
+	local fadeTargets = {}
+	local function prepareFade(object, property)
+		local target = object[property]
+		if target < 1 then
+			object[property] = 1
+			table.insert(fadeTargets, { object = object, property = property, target = target })
+		end
+	end
+	prepareFade(f, "BackgroundTransparency")
+	for _, descendant in ipairs(f:GetDescendants()) do
+		if descendant:IsA("Frame") then
+			prepareFade(descendant, "BackgroundTransparency")
+		elseif descendant:IsA("TextLabel") or descendant:IsA("TextButton") or descendant:IsA("TextBox") then
+			prepareFade(descendant, "TextTransparency")
+		elseif descendant:IsA("UIStroke") then
+			prepareFade(descendant, "Transparency")
+		end
+	end
+	local fadeInInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, item in ipairs(fadeTargets) do
+		TweenService:Create(item.object, fadeInInfo, { [item.property] = item.target }):Play()
+	end
+
+	-- Progress bar: shrink from 100% to 0% over 4 seconds
+	local progressTweenInfo = TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+	local progressTween = TweenService:Create(progressFill, progressTweenInfo, {
+		Size = N(0, 0, 1, 0),
+	})
+	progressTween:Play()
+
+	-- Exit animation after 4 seconds
+	task.delay(4, function()
+		if not f.Parent then return end
+		local fadeOutInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local remaining = #fadeTargets
+		if remaining == 0 then
+			f:Destroy()
+			return
+		end
+		local completed = 0
+		for _, item in ipairs(fadeTargets) do
+			local animation = TweenService:Create(item.object, fadeOutInfo, { [item.property] = 1 })
+			animation.Completed:Connect(function()
+				completed += 1
+				if completed >= remaining and f.Parent then
+					f:Destroy()
+				end
+			end)
+			animation:Play()
+		end
+	end)
 end
+
 function Hub:Notify(kind, text) toast(kind, text) end
 
 local function closeDialog() clearChildren(dialogLayer) end
@@ -2177,11 +2270,7 @@ local function buildUtilities()
 	Hub.Log = function(self, text, kind)
 		originalHubLog(self, text, kind)
 		if console and not console._destroyed then
-			local levels = {
-				error = "ERROR", warn = "WARNING", warning = "WARNING",
-				ok = "SUCCESS", success = "SUCCESS", info = "INFO", debug = "DEBUG",
-			}
-			local level = levels[string.lower(tostring(kind or "ok"))] or "INFO"
+			local level = kind == "warn" and "WARNING" or (kind == "error" and "ERROR" or "SUCCESS")
 			console:AddLog(level, "Evian Hub", tostring(text))
 		end
 	end
@@ -2191,13 +2280,11 @@ local function buildUtilities()
 	local logConnection = logService.MessageOut:Connect(function(message, messageType)
 		if not console or console._destroyed then return end
 		local relevant = string.find(message, "[EvianHub]", 1, true) or string.find(message, "Evian Hub", 1, true)
-		-- Keep the console focused on Evian Hub rather than unrelated game/executor errors.
-		if not relevant then return end
 		if messageType == Enum.MessageType.MessageError then
 			console:Error("Runtime", message, { fullMessage = message, category = "Runtime" })
-		elseif messageType == Enum.MessageType.MessageWarning then
+		elseif relevant and messageType == Enum.MessageType.MessageWarning then
 			console:Warn("Runtime", message, { category = "Runtime" })
-		else
+		elseif relevant then
 			console:Info("Runtime", message)
 		end
 	end)
@@ -4460,14 +4547,33 @@ local DismemberTree = (function()
         if button and button.Parent then button.Text = on and "Stop Dismember" or "Dismember tree" end
     end
     local Notifications = {}
-    function Notifications.show(title, message, duration)
-        selectionToast("info", tostring(title) .. " · " .. tostring(message), nil, { duration = duration or 4 })
-        return true
+    local function notify(message)
+        local now = os.clock()
+        if message == lastNotice and now - lastNoticeAt < 1.5 then
+            return
+        end
+        lastNotice = message
+        lastNoticeAt = now
+
+        local lower = string.lower(message)
+        local kind = "info"
+        if lower:find("failed", 1, true) or lower:find("error", 1, true) or lower:find("no axe", 1, true) then
+            kind = "error"
+        elseif lower:find("busy", 1, true) or lower:find("cancelled", 1, true) or lower:find("stop", 1, true) then
+            kind = "warn"
+        elseif lower:find("done", 1, true) or lower:find("finished", 1, true) or lower:find("complete", 1, true) then
+            kind = "ok"
+        end
+
+        toast(kind, message)
     end
+
+    function Notifications.show(title, message, duration)
+        notify(message)
+    end
+
     function Notifications.update(_, message, duration)
-        if message == lastNotice or os.clock() - lastNoticeAt < 1.5 then return end
-        lastNotice, lastNoticeAt = message, os.clock()
-        selectionToast("info", "Dismember Tree · " .. tostring(message), nil, { duration = duration or 4 })
+        notify(message)
     end
     function Notifications.clear() clearSelectionNotice() end
     local function disconnectSelection()
@@ -4476,11 +4582,17 @@ local DismemberTree = (function()
         selecting = false
     end
     local function notice(message)
-        if job and job.notice then
-            Notifications.update(job.notice, message)
-        else
-            Notifications.show("Dismember Tree", message, 4, "DismemberTree")
+        if message == lastNotice and (os.clock() - (lastNoticeAt or 0)) < 1.5 then
+            return
         end
+        lastNotice = message
+        lastNoticeAt = os.clock()
+        local kind = "info"
+        if string.find(message, "error") then kind = "error"
+        elseif string.find(message, "warn") then kind = "warn"
+        elseif string.find(message, "ok") then kind = "ok"
+        end
+        toast(kind, message)
     end
     local function finish(current, message, destroyed)
         if job ~= current then return end
@@ -5225,7 +5337,7 @@ local AutoSawmillStage1 = (function()
         while ancestor and ancestor ~= playerModels do
             if ancestor:IsA("Model") and ancestor:IsDescendantOf(playerModels) then
                 local itemName = ancestor:FindFirstChild("ItemName")
-                local intake = ancestor:FindFirstChild("Particles")
+                local intake = ancestor:FindFirstChild("Particles", true)
                 if itemName and itemName:IsA("StringValue")
                     and itemName.Value:match("^Sawmill")
                     and intake and intake:IsA("BasePart") then
@@ -5264,22 +5376,22 @@ local AutoSawmillStage1 = (function()
         local hit = workspace:Raycast(ray.Origin, ray.Direction * 5000, params)
         if not hit then notice("Nothing was selected. Tap the highlighted object.", "warn"); return end
 
-        if current.step == "tree" then
-            local tree, problem = findOwnedTree(hit.Instance)
-            if not tree then notice(problem, "warn"); return end
-            current.tree = tree
-            current.step = "sawmill"
-            notice("Tree selected: " .. tree.class .. ". Now select your placed sawmill.")
+        if current.step == "sawmill" then
+            local mill, problem = findSawmill(hit.Instance)
+            if not mill then notice(problem, "warn"); return end
+            current.sawmill = mill
+            current.step = "tree"
+            notice("Sawmill selected: " .. mill.itemName .. ". Now select a felled tree that belongs to you.")
             return
         end
 
-        local mill, problem = findSawmill(hit.Instance)
-        if not mill then notice(problem, "warn"); return end
-        current.sawmill = mill
+        local tree, problem = findOwnedTree(hit.Instance)
+        if not tree then notice(problem, "warn"); return end
+        current.tree = tree
         disconnectSelection()
-        local tree = current.tree
-        local message = "Tree: " .. tree.class .. " (" .. tree.sectionCount .. " wood section(s))"
-            .. "\nSawmill: " .. mill.itemName
+        local mill = current.sawmill
+        local message = "Sawmill: " .. mill.itemName
+            .. "\nTree: " .. tree.class .. " (" .. tree.sectionCount .. " wood section(s))"
             .. "\nIntake position: " .. tostring(mill.position)
             .. "\nIntake orientation: captured from the selected sawmill."
             .. "\n\nPress Start Stage 2 to prepare this tree. Multi-section trees will be dismembered using the existing axe routine; a single log is left intact. Logs will not be moved to or fed into the sawmill yet."
@@ -5325,9 +5437,9 @@ local AutoSawmillStage1 = (function()
             if Hub.Controls.wood_auto_sawmill then Hub.Controls.wood_auto_sawmill.set(false, true) end
             return
         end
-        local current = {character = character, humanoid = humanoid, root = root, step = "tree"}
+        local current = {character = character, humanoid = humanoid, root = root, step = "sawmill"}
         job = current
-        notice("Select a felled tree that belongs to you.")
+        notice("Click your placed sawmill.")
         inputConn = UserInputService.InputBegan:Connect(function(input, processed)
             if processed then return end
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -5379,7 +5491,7 @@ AutoSawmillStage2 = (function()
             return
         end
 
-        local settings = model:FindFirstChild("Settings")
+        local settings = model:FindFirstChild("Settings", true)
         local dimX = settings and settings:FindFirstChild("DimX")
         local dimY = settings and settings:FindFirstChild("DimZ")
         local xSize = dimX and tonumber(dimX.Value)
@@ -5656,14 +5768,9 @@ Hub.Gui, Hub.Window = screenGui, windowFrame
 function Hub:Show() setWindowVisible(true) end
 function Hub:Hide() setWindowVisible(false) end
 function Hub:Destroy()
-	if self._destroyed then return end
-	self._destroyed = true
-	if screenGui and screenGui.Parent then screenGui:Destroy() end
-	if floatGui and floatGui.Parent then floatGui:Destroy() end
-	if selectionScreenGui and selectionScreenGui.Parent then selectionScreenGui:Destroy() end
-	pcall(function()
-		if getgenv().EvianHub == self then getgenv().EvianHub = nil end
-	end)
+	screenGui:Destroy()
+	floatGui:Destroy()
+	selectionScreenGui:Destroy()
 end
 
 pcall(function() getgenv().EvianHub = Hub end)
