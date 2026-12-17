@@ -1346,7 +1346,7 @@ local function buildPlayer()
 	local _, rb = card(pg, O(483, 0), O(333, 200), "Character & Physics")
 	vlist(rb, 8)
 	addToggle(rb, { id = "player_infinite_jump", label = "Infinite jump", default = false })
-	addToggle(rb, { id = "player_disable_sits", label = "Disable sits", default = false })
+	addToggle(rb, { id = "player_disable_sits", label = "Disable sits (normal seats only)", default = false })
 	addToggle(rb, { id = "player_hard_dragger", label = "Hard Dragger", desc = "High-torque log & plank grip", default = false })
 	local _, bb = card(pg, O(483, 212), O(333, 202), "BTools", "Client Tools")
 	lbl(bb, "Adds local Delete and Undo tools to your hotbar. Deleted parts can be restored with Undo.", O(0, 10), N(1, 0, 0, 40), { TextColor3 = "@sub", TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
@@ -3319,7 +3319,7 @@ local function startMovement(hub, player, runService)
 		return {setEnabled = setEnabled, cleanup = disable}
 	end)()
 
-	-- Disable Sits: prevent touch-triggered seating for furniture and vehicle seats.
+	-- Disable Sits: prevent touch-triggered seating for normal furniture seats only.
 	-- Preserve each seat's original properties and restore them when the toggle is disabled.
 
 	local function unbindDisableSits()
@@ -3363,7 +3363,7 @@ local function startMovement(hub, player, runService)
 
 		local function disableSeat(instance)
 			if sitBinding ~= binding or not hub.State.player_disable_sits then return end
-			if not instance:IsA("Seat") and not instance:IsA("VehicleSeat") then return end
+			if not instance:IsA("Seat") then return end
 			if binding.originalDisabled[instance] ~= nil then return end
 
 			local canTouchOk, originalCanTouch = pcall(function()
