@@ -3911,17 +3911,17 @@ local function startVisuals(hub)
 		if World.wireSession then return end
 		local session = {}
 		World.wireSession = session
-		local purchasables = ReplicatedStorage:FindFirstChild("Purchasables")
-		if not purchasables then
-			notify("Purchasables data not found; Long Wire cannot be applied in this server.", "warn")
+		local clientItemInfo = ReplicatedStorage:FindFirstChild("ClientItemInfo")
+		if not clientItemInfo then
+			notify("ClientItemInfo data not found; Long Wire cannot be applied in this server.", "warn")
 			return
 		end
 		local function addLimit(valueObject)
 			if World.wireSession ~= session or World.wire[valueObject] or not isWireLimit(valueObject) then return end
 			World.wire[valueObject] = overrideProperty(valueObject, "Value", math.max(valueObject.Value * 10, 1000))
 		end
-		World.wireConnection = purchasables.DescendantAdded:Connect(addLimit)
-		for _, valueObject in ipairs(purchasables:GetDescendants()) do addLimit(valueObject) end
+		World.wireConnection = clientItemInfo.DescendantAdded:Connect(addLimit)
+		for _, valueObject in ipairs(clientItemInfo:GetDescendants()) do addLimit(valueObject) end
 		if not next(World.wire) then
 			notify("No matching wire-length setting was found; Long Wire may not work in this server.", "warn")
 		end
