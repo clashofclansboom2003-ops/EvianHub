@@ -3319,9 +3319,8 @@ local function startMovement(hub, player, runService)
 		return {setEnabled = setEnabled, cleanup = disable}
 	end)()
 
-	-- Disable Sits: prevent touch-triggered seating without destroying SeatWelds.
-	-- CanTouch is changed locally on Seat/VehicleSeat parts and restored exactly
-	-- when the feature is disabled or the script is cleaned up.
+	-- Disable Sits: prevent touch-triggered seating for furniture and vehicle seats.
+	-- Preserve each seat's original properties and restore them when the toggle is disabled.
 
 	local function unbindDisableSits()
 		local binding = sitBinding
@@ -3341,16 +3340,14 @@ local function startMovement(hub, player, runService)
 		end
 		table.clear(binding.originalCanTouch)
 
-		-- VehicleSeat fallback only. Restore each vehicle seat's original
-		-- Disabled value when Disable Sits is turned off or cleaned up.
-		for seat, originalDisabled in pairs(binding.originalVehicleDisabled) do
+		for seat, originalDisabled in pairs(binding.originalDisabled) do
 			if seat and seat.Parent then
 				pcall(function()
 					seat.Disabled = originalDisabled
 				end)
 			end
 		end
-		table.clear(binding.originalVehicleDisabled)
+		table.clear(binding.originalDisabled)
 	end
 
 	local function bindDisableSits()
@@ -3360,44 +3357,36 @@ local function startMovement(hub, player, runService)
 		local binding = {
 			connections = {},
 			originalCanTouch = {},
-			originalVehicleDisabled = {},
+			originalDisabled = {},
 		}
 		sitBinding = binding
 
-		local function disableSeatTouch(instance)
+		local function disableSeat(instance)
 			if sitBinding ~= binding or not hub.State.player_disable_sits then return end
 			if not instance:IsA("Seat") and not instance:IsA("VehicleSeat") then return end
-			if binding.originalCanTouch[instance] ~= nil then return end
+			if binding.originalDisabled[instance] ~= nil then return end
 
-			local ok, originalCanTouch = pcall(function()
-					return instance.CanTouch
-				end)
-			if not ok then return end
-
-			binding.originalCanTouch[instance] = originalCanTouch
-			if originalCanTouch then
-				pcall(function()
-					instance.CanTouch = false
-				end)
-			end
-		end
-
-		-- VehicleSeat-only fallback. Keep the normal Seat/CanTouch handling
-		-- above unchanged; use Disabled only for vehicle seats.
-		local function disableVehicleSeat(instance)
-			if sitBinding ~= binding or not hub.State.player_disable_sits then return end
-			if not instance:IsA("VehicleSeat") then return end
-			if binding.originalVehicleDisabled[instance] ~= nil then return end
-
-			local ok, originalDisabled = pcall(function()
+			local canTouchOk, originalCanTouch = pcall(function()
+				return instance.CanTouch
+			end)
+			local disabledOk, originalDisabled = pcall(function()
 				return instance.Disabled
 			end)
-			if not ok then return end
-			binding.originalVehicleDisabled[instance] = originalDisabled
+			if not canTouchOk or not disabledOk then return end
 
-			local function applyWhenEmpty()
+			binding.originalCanTouch[instance] = originalCanTouch
+			binding.originalDisabled[instance] = originalDisabled
+
+			-- CanTouch blocks touch-triggered seating immediately. Disabled is
+			-- also applied as soon as the seat is empty for a stronger block.
+			pcall(function()
+				instance.CanTouch = false
+			end)
+
+			local function disableWhenEmpty()
 				if sitBinding ~= binding or not hub.State.player_disable_sits then return end
 				if not instance.Parent then return end
+
 				local occupantOk, occupant = pcall(function()
 					return instance.Occupant
 				end)
@@ -3408,24 +3397,19 @@ local function startMovement(hub, player, runService)
 				end
 			end
 
-			-- Avoid changing Disabled while occupied; Roblox can leave seating
-			-- state inconsistent if this property changes during occupancy.
-			applyWhenEmpty()
+			-- Do not change Disabled while occupied; this can leave the
+			-- character's seating state inconsistent.
+			disableWhenEmpty()
 			table.insert(binding.connections,
-				instance:GetPropertyChangedSignal("Occupant"):Connect(applyWhenEmpty))
+				instance:GetPropertyChangedSignal("Occupant"):Connect(disableWhenEmpty))
 		end
 
-		-- Existing seats and seats created while the toggle is enabled.
+		-- Handle seats already in the world and seats added while enabled.
 		for _, instance in ipairs(workspace:GetDescendants()) do
-			disableSeatTouch(instance)
-			disableVehicleSeat(instance)
+			disableSeat(instance)
 		end
-		table.insert(binding.connections, workspace.DescendantAdded:Connect(function(instance)
-			disableSeatTouch(instance)
-			disableVehicleSeat(instance)
-		end))
+		table.insert(binding.connections, workspace.DescendantAdded:Connect(disableSeat))
 	end
-
 	local function stopFlight()
 		if flightConnection then flightConnection:Disconnect() flightConnection = nil end
 		if velocity then velocity:Destroy() velocity = nil end
